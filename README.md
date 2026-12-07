@@ -11,7 +11,7 @@ method and engine, adapted for Hebrew.
 ## Help wanted: native Israeli speakers
 
 The voices in the app are computer voices for now. The course needs native speakers to make it sound
-real. **This is a volunteer project:** it is free for every learner and volunteers are not paid.
+real. **This is a volunteer project:** it is free for every learner, and volunteers are not paid.
 
 You can help by:
 
