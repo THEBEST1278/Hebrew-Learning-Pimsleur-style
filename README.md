@@ -81,7 +81,7 @@ course can mix both while recordings come in.
   the phone, Shabbat and holidays, faith, reactions, around town, problems and opinions.
 - **Phase 3 (done, needs native review):** the alphabet. The 22 letters, the dot pairs
   (בּ b / ב v, כּ k / כ ch, פּ p / פ f, שׁ sh / שׂ s), the five final forms and the vowel points, as
-  flashcards with each one's name, sound and an example word. Letters › Sounds drills the sounds;
+  flashcards with each one's name, sound and an example word. Letters › Sounds drills the sounds, and lists every one: the part that makes the sound (a letter, or a vowel point without the letter under it) stands out in each word and lights up while it is said;
   Letters › Read shows phrases you know by ear, with vowel points at first and in everyday spelling
   without them once you read a phrase well. A [printable alphabet chart](printables/alphabet.html).
 - **Phase 4 (done except songs, needs native review):** Listen, practice the app marks. *To him or to
@@ -171,7 +171,7 @@ Personal links (`<site>/dana`) work through the 404 page, which turns them into 
 accepts requests from the sites in `ALLOWED_ORIGINS` in `worker/wrangler.toml`. A learner's progress is
 kept under the name in their personal link, so the same link on a phone and a laptop shares progress,
 live. There are no passwords: the link is the key (the app adds a random code to each name, like
-`dana-ys1k`). To redeploy after changing the worker: `cd worker && npm install && npx wrangler deploy`.
+`dana-ys1k`). On a new device, the first screen also takes the name from a link (*Already learning on another device?*). To redeploy after changing the worker: `cd worker && npm install && npx wrangler deploy`.
 
 ## License
 

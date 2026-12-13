@@ -56,6 +56,51 @@
     // Where synced progress is stored. Empty: sync is off. Deploy worker/ (see its README) and put its URL here.
     syncUrl: 'https://learn-hebrew-sync.businessempire767.workers.dev',
 
+    // Marks written above, below or inside a letter (vowel points, dagesh, the shin and sin dots).
+    // Letters › Sounds draws a word in layers so a mark can be lit apart from the letter it sits on.
+    combining: /[֑-ׇֽֿׁׂׅׄ]/,
+    // Letters › Sounds: which characters of `text` make the sound of the card `it` (one true / false
+    // per character). A letter: that letter wherever it is, with its dagesh or dot but not its vowel
+    // (ב without a dagesh is v, so a בּ does not count). A vowel: its points, not the letter they are under.
+    part(it, text, loose) {
+      const chars = [...text], on = chars.map(() => false);
+      const mark = /[֑-ׇ]/;
+      // Each letter with the marks that follow it.
+      const letters = [];
+      chars.forEach((ch, i) => { if (!mark.test(ch)) letters.push({ i, ch, marks: [] }); else letters.at(-1)?.marks.push(i); });
+      const DOTS = 'ּׁׂ'; // dagesh, shin dot, sin dot: part of which letter it is
+      if (it.kind === 'vowel') {
+        const tc = [...it.th];
+        if (tc[0] === '◌') { // a point under or over any letter
+          for (const l of letters) for (const m of l.marks) {
+            if (chars[m] !== tc[1]) continue;
+            if (tc[1] === 'ֹ' && l.ch === 'ו' && !loose) continue; // that is cholam malé, its own card
+            on[m] = true;
+          }
+        } else { // וֹ, וּ: a vav with its dot
+          for (const l of letters) {
+            if (l.ch !== tc[0]) continue;
+            const m = l.marks.find(m => chars[m] === tc[1]);
+            if (m != null) on[l.i] = on[m] = true;
+          }
+        }
+      } else {
+        const tc = [...it.th], need = tc.slice(1).filter(c => DOTS.includes(c));
+        const plainBkp = !need.includes('ּ') && /[בכפ]/.test(tc[0]);
+        for (const l of letters) {
+          if (l.ch !== tc[0]) continue;
+          const has = l.marks.map(m => chars[m]);
+          if (!need.every(c => has.includes(c))) continue;
+          if (plainBkp && has.includes('ּ')) continue;
+          on[l.i] = true;
+          for (const m of l.marks) if (need.includes(chars[m])) on[m] = true;
+        }
+      }
+      // A final form's name (כַף סוֹפִית) has the letter in its ordinary form; חוֹלָם is spelled with a vav.
+      if (!loose && !on.some(Boolean)) return api.part(it.kind === 'final' ? { ...it, th: it.base } : it, text, true);
+      return on;
+    },
+
     // Gendered words, written inline in the course text:
     //   {רוֹצֶה|רוֹצָה}  the speaker's form: male | female
     //   {>אַתָּה|אַתְּ}  the listener's form: to a man | to a woman

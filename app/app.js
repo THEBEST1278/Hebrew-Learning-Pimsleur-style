@@ -2497,6 +2497,17 @@
     } catch {}
     useProfile(slug);
   });
+  // Someone who is already a learner on another device becomes that learner here by the name in their
+  // personal link; their progress then arrives from the sync server.
+  $('openLink').onclick = () => {
+    // The name alone, or the whole link pasted in (…/dana-k3f9 or …?u=dana-k3f9).
+    const raw = $('linkName').value.trim(), m = raw.match(/[?&]u=([^&#]+)/);
+    const name = (m ? m[1] : raw.replace(/[?#].*$/, '').replace(/\/+$/, '').replace(/^.*\//, '')).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);
+    if (!name) return $('linkName').focus();
+    location.href = new URL(`?u=${encodeURIComponent(name)}`, location.href).href;
+  };
+  $('linkName').onkeydown = e => { if (e.key === 'Enter') $('openLink').click(); };
+  if (urlUser) $('haveLink').hidden = true;
   // Opened by personal link: other learners on this device can be folded into this one by hand.
   const others = urlUser ? profiles.filter(p => p.slug !== urlUser) : profiles;
   for (const p of others) {
@@ -2533,6 +2544,7 @@
   $('cardGlyph').onclick = () => cardLetter && playLetter(cardLetter, cardTarget());
   ui.glyph.onclick = () => {
     if (soundFront) { if (run && !run.paused) choiceBtns[0]?.click(); return; } // a sound flashcard: turn it over
+    if (soundTap) { soundTap(); return; } // its back: the part lights up and the sound is said again
     if (!ui.glyph.classList.contains('tap') || !stageLetterItem) return;
     if (run && !run.paused) togglePause();
     silence();
@@ -3245,25 +3257,82 @@
     while (deck.length < SOUND_ROUND && pool.length) deck.push(pool.splice(pool.indexOf(weighted(pool, c => need(c.key))), 1)[0]);
     return shuffle(deck);
   }
-  function showSoundBack(c) {
+  // A word with the part that makes the sound picked out (`on`: one true / false per character), e.g. a
+  // letter inside its key word, a vowel point inside the example. Which part it is comes from the
+  // language (LANG.part). Drawn in layers, because a mark cannot be coloured apart from the letter
+  // under it: the whole text dim, then the letters plus the marks that are part of it in colour, then
+  // each letter on its own, dim or in colour.
+  const MARK = LANG.combining || /(?!)/;
+  function partOf(it, text) {
+    const on = LANG.part ? LANG.part(it, text) : [...text].map(() => true);
+    return on.some(Boolean) ? on : on.map(() => true); // nothing found: show it all, rather than all dim
+  }
+  function partWord(text, on, cls = '') {
+    const chars = [...text];
+    const w = h('span', 'pw ' + cls, null, 'th');
+    const base = h('span', 'pw-base');
+    chars.forEach((ch, i) => { if (!MARK.test(ch)) base.append(h('span', on[i] ? 'on' : null, ch)); });
+    const mid = h('span', 'pw-on', chars.map((ch, i) => (on[i] || !MARK.test(ch) ? ch : '')).join(''));
+    mid.setAttribute('aria-hidden', 'true'); base.setAttribute('aria-hidden', 'true');
+    // A layer that has no mark of its own to show is left unpainted, so the letters are not drawn thick.
+    const off = h('span', 'pw-off' + (chars.some((ch, i) => !on[i] && MARK.test(ch)) ? '' : ' unseen'), text);
+    if (!chars.some((ch, i) => on[i] && MARK.test(ch))) mid.classList.add('unseen');
+    w.append(off, mid, base);
+    return w;
+  }
+  const soundGlyph = (it, cls) => partWord(it.th, partOf(it, it.th), cls);
+  // Says something with its parts lit; a tap does the same. A newer one takes over from an older one.
+  let soundTap = null, soundSay = 0;
+  async function sayPart(els, text, folder) {
+    els.forEach(e => e.classList.add('lit'));
+    try { await sayHidden(text, folder); } finally { els.forEach(e => e.classList.remove('lit')); }
+  }
+  function tapPart(el, els, text, folder) {
+    el.classList.add('tap');
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.title = 'Tap to hear it';
+    const go = () => { if (!run || run.paused) return; soundSay++; silence(); sayPart(els, text, folder).catch(() => {}); };
+    el.onclick = go;
+    el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(); } };
+    return go;
+  }
+  // The key word (a letter's name, or a word with the sound) and the example, each with the part lit.
+  function soundWords(it, cls) {
+    const name = partWord(it.name, partOf(it, it.name), cls);
+    const ex = it.example ? partWord(it.example.th, partOf(it, it.example.th), cls) : null;
+    return { name, ex };
+  }
+  // The back of the card. Returns what plays by itself: the key word (with the big letter lit), then the example.
+  function showSoundBack(c, folder) {
     const it = c.it;
+    const glyph = ui.glyphText.firstElementChild;
     ui.reveal.textContent = '';
     ui.reveal.append(h('p', 'sound-big', c.sound));
     const desc = it.say.split('. ')[0];
     if (desc.toLowerCase() !== it.sound) ui.reveal.append(h('p', null, desc.startsWith(it.sound + ', ') ? desc.slice(it.sound.length + 2) : desc));
     const more = it.kind === 'final' ? `The form of ${it.base} at the end of a word` : it.final ? `At the end of a word: ${it.final}` : it.same ? `Sounds the same as ${it.same}` : '';
     if (more) { const m = h('p', 'sound-end'); setMixed(m, more); ui.reveal.append(m); }
-    const name = h('p', 'rom');
-    name.append(h('span', null, it.name, 'th'), ` ${it.rom}`);
+    const w = soundWords(it, 'pw-md');
+    const queue = [[[glyph, w.name], c.said]];
+    soundTap = tapPart(glyph, [glyph, w.name], c.said, folder);
+    glyph.removeAttribute('role'); glyph.removeAttribute('tabindex'); glyph.onclick = glyph.onkeydown = null; // the box around it is the button
+    tapPart(w.name, [glyph, w.name], c.said, folder);
+    const name = h('p', 'rom sound-word');
+    name.append(w.name, ` ${it.rom}`);
     ui.reveal.append(name);
-    if (it.example) {
-      const ex = h('p', 'rom');
-      ex.append(h('span', null, it.example.th, 'th'), ` ${it.example.rom} · ${it.example.en}`);
+    if (w.ex) {
+      tapPart(w.ex, [w.ex], it.example.th, folder);
+      queue.push([[w.ex], it.example.th]);
+      const ex = h('p', 'rom sound-word');
+      ex.append(w.ex, ` ${it.example.rom} · ${it.example.en}`);
       ui.reveal.append(ex);
     }
     ui.reveal.hidden = false;
+    return queue;
   }
   let soundFront = false; // the front of a card is up: tapping the letter turns it over
+  const soundAsk = LANG.letters?.soundAsk;
   function startSounds(group) {
     const deck = soundDeck(group);
     if (!deck.length) return;
@@ -3279,30 +3348,37 @@
           const r = await step(async () => {
             clearDrill();
             showGlyph(c.it.th);
+            ui.glyphText.replaceChildren(soundGlyph(c.it));
+            soundTap = null;
+            ui.glyph.classList.add('tap');
             if (!flipped) {
               currentText = null;
               soundFront = true;
-              ui.glyph.classList.add('tap');
               stage('speak', 'Say its sound', '');
-              ask(c.it.kind === 'vowel' ? 'What sound does this vowel make?' : 'What sound does this letter make?');
+              ask(soundAsk ? soundAsk(c.it) : c.it.kind === 'vowel' ? 'What sound does this vowel make?' : 'What sound does this letter make?');
               await pickChoice(['Show the sound'], 'pair');
               flipped = true;
             }
             soundFront = false;
-            ui.glyph.classList.remove('tap');
             clearDrill();
-            stage('listen', 'Listen', '');
+            stage('listen', 'Tap to hear it again', '');
             ask('');
-            showSoundBack(c);
-            // The voice plays while the buttons are already there to press.
+            const queue = showSoundBack(c, folder);
+            // The voice plays while the buttons are already there to press; a tap on a part takes over.
+            const mine = ++soundSay;
             (async () => {
-              await sayHidden(c.said, folder);
-              if (c.it.example) { await wait(350); await sayHidden(c.it.example.th, folder); currentText = c.said; }
+              for (const [els, text] of queue) {
+                if (els !== queue[0][0]) await wait(350);
+                if (soundSay !== mine) return;
+                await sayPart(els, text, folder);
+              }
+              if (soundSay === mine) currentText = c.said;
             })().catch(() => {});
             got = await pickChoice(['Again', 'Got it'], 'pair');
+            soundSay++;
             silence();
           });
-          soundFront = false;
+          soundFront = false; soundTap = null;
           if (r !== 'done' || got == null) continue; // skipped with Next
           const ok = got === 1;
           if (!c.again) {
@@ -3315,35 +3391,82 @@
           t0 = Date.now();
           if (!ok) deck.push({ ...c, again: true }); // it comes back before the end, until it is got
         }
-      } finally { soundFront = false; ui.glyph.classList.remove('tap'); }
+      } finally { soundFront = false; soundTap = null; soundSay++; ui.glyph.classList.remove('tap'); }
       await drillEnd(right, total, right === total ? 'All of them. Well done.' : 'The ones you missed will come up more often.');
     });
   }
+  const soundSum = cards => cards.map(c => tallyOf(c.key)).reduce((a, b) => ({ n: a.n + b.n, ok: a.ok + b.ok }), { n: 0, ok: 0 });
   function renderSounds() {
     const tried = SOUND_CARDS.filter(soundTried);
-    const sum = cards => cards.map(c => tallyOf(c.key)).reduce((a, b) => ({ n: a.n + b.n, ok: a.ok + b.ok }), { n: 0, ok: 0 });
-    const all = sum(SOUND_CARDS);
+    const all = soundSum(SOUND_CARDS);
     const fresh = Math.min(SOUND_NEW, SOUND_CARDS.length - tried.length);
     const n = Math.min(SOUND_ROUND, fresh + tried.length);
     $('startSounds').textContent = `▶  Start · ${n} cards`;
     $('soundStats').textContent = tried.length
       ? `${tried.length} of ${SOUND_CARDS.length} sounds started · ${Math.round((all.ok / all.n) * 100)}% got first time` + (fresh ? ` · ${fresh} new this round` : '')
-      : `${SOUND_CARDS.length} cards: the letters, their final forms and the vowels, a few new ones each round`;
-    const box = $('soundGroups');
-    box.textContent = '';
+      : (LANG.letters?.soundIntro ? LANG.letters.soundIntro(SOUND_CARDS.length) : `${SOUND_CARDS.length} cards: the letters, their final forms and the vowels, a few new ones each round`);
+    // Every sound, group by group, like the letter list under Learn: tap a row to hear it.
+    const list = $('soundList');
+    list.textContent = '';
+    const current = (SOUND_CARDS.find(c => !soundTried(c)) || SOUND_CARDS[0]).it.group;
     LETTER_GROUPS.forEach((g, gi) => {
       const cards = SOUND_CARDS.filter(c => c.it.group === gi);
       if (!cards.length) return;
-      const t = sum(cards);
-      const b = h('button', 'sound-group' + (t.n >= 4 && t.ok / t.n < 0.6 ? ' weak' : ''));
-      const letters = h('span', 'sound-letters', cards.map(c => c.it.th).join(' '), 'th');
-      const top = h('span', 'sound-title');
-      top.append(g.title, h('b', null, t.n ? Math.round((t.ok / t.n) * 100) + '%' : '–'));
-      b.append(top, letters);
-      b.title = `Practise all ${cards.length} of this group` + (t.n ? ` (${t.ok} of ${t.n} got so far)` : '');
-      b.onclick = () => startSounds(gi);
-      box.append(b);
+      const t = soundSum(cards), started = cards.filter(soundTried).length;
+      const det = h('details');
+      det.open = soundOpen.size ? soundOpen.has(gi) : gi === current;
+      det.ontoggle = () => (det.open ? soundOpen.add(gi) : soundOpen.delete(gi));
+      const head = h('summary');
+      head.append(h('span', 'unit-name', `${g.title} (${started ? `${started} of ` : ''}${cards.length})` + (t.n ? ` · ${Math.round((t.ok / t.n) * 100)}%` : '')));
+      const b = h('button', 'study-next', 'Practise');
+      b.title = `Go through all ${cards.length} of this group as flashcards`;
+      b.onclick = e => { e.preventDefault(); startSounds(gi); };
+      head.append(b);
+      det.append(head);
+      for (const c of cards) det.append(soundRow(c));
+      list.append(det);
     });
+  }
+  const soundOpen = new Set();
+  // Outside a lesson: says each piece with its parts lit, one after the other.
+  async function playParts(parts) {
+    const mine = ++soundSay, folder = voiceFolder();
+    silence();
+    endPlayback?.();
+    for (const [els, text] of parts) {
+      if (els !== parts[0][0]) await tick(350);
+      if (soundSay !== mine) return;
+      els.forEach(e => e.classList.add('lit'));
+      try { if (!(await playRecorded(text, folder, undefined, false))) await rawSpeak(text, 'th', S.thaiRate); }
+      finally { els.forEach(e => e.classList.remove('lit')); }
+    }
+  }
+  function soundRow(c) {
+    const it = c.it, t = tallyOf(c.key);
+    const row = h('div', 'vocab-row');
+    const glyph = soundGlyph(it);
+    const cell = h('span', 'letter-glyph kind-' + it.kind);
+    cell.append(glyph);
+    const w = soundWords(it, 'pw-sm');
+    const parts = [[[glyph, w.name], c.said]];
+    const text = h('span', 'vocab-text');
+    const desc = it.say.split('. ')[0];
+    const top = h('span');
+    top.append(h('b', null, c.sound), desc.toLowerCase() !== it.sound ? ` · ${desc.startsWith(it.sound + ', ') ? desc.slice(it.sound.length + 2) : desc}` : '');
+    const sub = h('span', 'muted small vocab-rom');
+    sub.append(w.name, ` ${it.rom}`);
+    if (w.ex) { parts.push([[w.ex], it.example.th]); sub.append(' · ', w.ex, ` ${it.example.rom}, ${it.example.en}`); }
+    text.append(top, sub);
+    const play = h('button', 'play', '▶');
+    play.setAttribute('aria-label', `Play: ${c.sound}`);
+    const dot = h('span', 'dot ' + (!t.n ? '' : t.ok / t.n >= 0.8 ? 'known' : 'learning'));
+    dot.title = t.n ? `${t.ok} of ${t.n} got` : 'Not tried yet';
+    row.append(play, cell, text, dot);
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.onclick = () => playParts(parts).catch(() => {});
+    row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.onclick(); } };
+    return row;
   }
 
   // Words › Roots: every root with its family; tap a word to hear it.

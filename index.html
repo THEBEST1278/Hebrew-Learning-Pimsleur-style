@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Learn Hebrew by Ear</title>
   <meta name="description" content="Free audio-first modern Hebrew course: listen, recall out loud, and review with spaced repetition. No reading required.">
-  <link rel="stylesheet" href="app/style.css?v=10">
+  <link rel="stylesheet" href="app/style.css?v=11">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#1f4fa3">
   <link rel="icon" type="image/png" href="app/icons/icon-192.png">
@@ -42,6 +42,14 @@
           <button class="big" data-gender="female">Speak as a woman</button>
         </div>
         <p class="muted small">No password needed. Your name is just for greetings; your progress is saved automatically.</p>
+        <details id="haveLink" class="small">
+          <summary>Already learning on another device?</summary>
+          <p>Type the name at the end of your personal link (it is under More › Offline &amp; sync › Your link, for example <i>dana-k3f9</i>), or paste the whole link. Your progress comes with it.</p>
+          <div class="row">
+            <input id="linkName" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="your-link-name" aria-label="The name in your personal link">
+            <button id="openLink">Open</button>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -175,9 +183,9 @@
         <h1 class="next-title">Letter sounds</h1>
         <button id="startSounds" class="primary start">▶&nbsp; Start</button>
         <p id="soundStats" class="muted small center"></p>
-        <p class="muted small">A letter comes up. Say its sound, then tap the card to turn it over: you see the sound, hear the letter's name and a word with it, and rate yourself <b>Again</b> or <b>Got it</b>. The card also shows a letter's form at the end of a word, and which letters sound the same (<span lang="he" dir="rtl">ט</span> and <span lang="he" dir="rtl">ת</span> are both t). Vowel points are shown on <span lang="he" dir="rtl">◌</span>, which stands for any letter. Each round brings a few new letters and more of the ones you missed.</p>
-        <h2 class="card-title section-title">One group at a time</h2>
-        <div id="soundGroups" class="sound-groups"></div>
+        <p class="muted small">A letter comes up. Say its sound, then tap the card to turn it over: you see the sound, hear the letter's name and a word with it, and rate yourself <b>Again</b> or <b>Got it</b>. The card also shows a letter's form at the end of a word, and which letters sound the same (<span lang="he" dir="rtl">ט</span> and <span lang="he" dir="rtl">ת</span> are both t). Vowel points are shown on <span lang="he" dir="rtl">◌</span>, which stands for any letter. Each round brings a few new letters and more of the ones you missed. The part that makes the sound stands out in each word (a vowel point, not the letter it sits under) and lights up while it is said: tap the letter or a word to hear it again. The list below has every sound: tap a row to hear it, or press <b>Practise</b> to go through one group.</p>
+        <h2 class="card-title section-title">All sounds</h2>
+        <div id="soundList"></div>
       </div>
       <!-- Tones: which letters decide the tone, shown in colour -->
       <div class="pane" data-pane="tones" role="tabpanel" hidden>
@@ -473,18 +481,18 @@
     <div id="wordCardBody"></div>
   </div>
 
-  <script src="app/lang.js?v=10"></script>
-  <script src="app/course.js?v=10"></script>
-  <script src="app/dialogues.js?v=10"></script>
-  <script src="app/songs.js?v=10"></script>
-  <script src="app/letters.js?v=10"></script>
-  <script src="app/audio-manifest.js?v=10"></script>
-  <script src="app/audio-timing.js?v=10"></script>
-  <script src="app/native-audio.js?v=10"></script>
-  <script src="app/etymology.js?v=10"></script>
-  <script src="app/lexicon.js?v=10"></script>
-  <script src="app/tones.js?v=10"></script>
-  <script src="app/drills.js?v=10"></script>
-  <script src="app/app.js?v=10"></script>
+  <script src="app/lang.js?v=11"></script>
+  <script src="app/course.js?v=11"></script>
+  <script src="app/dialogues.js?v=11"></script>
+  <script src="app/songs.js?v=11"></script>
+  <script src="app/letters.js?v=11"></script>
+  <script src="app/audio-manifest.js?v=11"></script>
+  <script src="app/audio-timing.js?v=11"></script>
+  <script src="app/native-audio.js?v=11"></script>
+  <script src="app/etymology.js?v=11"></script>
+  <script src="app/lexicon.js?v=11"></script>
+  <script src="app/tones.js?v=11"></script>
+  <script src="app/drills.js?v=11"></script>
+  <script src="app/app.js?v=11"></script>
 </body>
 </html>

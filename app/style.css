@@ -549,12 +549,38 @@ button.link.who::after { content: ' ▾'; color: var(--muted); }
 .choices.pair .choice { text-align: center; font-weight: 600; min-height: 56px; }
 .sound-big { font-size: 2.6rem; font-weight: 700; line-height: 1.2; }
 .sound-end { font-weight: 600; margin-top: 4px !important; }
-.sound-groups { display: grid; gap: 8px; }
-.sound-group { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 14px; border-radius: 14px; }
-.sound-group.weak { background: var(--wrong-bg); }
-.sound-title { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; }
-.sound-title b { font-variant-numeric: tabular-nums; }
-.sound-letters { color: var(--muted); font-size: 1.15rem; line-height: 1.7; }
+/* A word with the part that makes the sound in colour, drawn in layers: the whole text dim, then the
+   letters plus the marks that are part of it in colour, then each letter on its own, dim or in colour. */
+.pw { position: relative; display: inline-block; white-space: nowrap; line-height: inherit; }
+.pw > span { display: block; white-space: pre; transition: color .15s; }
+.pw-on, .pw-base { position: absolute; left: 0; top: 0; right: 0; }
+.pw-off, .pw-base span { color: color-mix(in srgb, var(--muted) 60%, var(--surface)); }
+.pw-on, .pw-base span.on { color: var(--text); }
+.pw > span.unseen { visibility: hidden; }
+.pw-md { font-size: 2rem; line-height: 1.7; vertical-align: middle; margin: 0 4px; }
+.pw-sm { font-size: 1.35rem; line-height: 1.5; vertical-align: middle; margin: 0 2px; }
+.pw.tap { cursor: pointer; border-radius: 8px; }
+/* While it is being said, the part lights up. */
+.pw.lit .pw-on, .pw.lit .pw-base span.on { color: var(--accent); }
+.pw.lit { animation: part-lit .9s ease-in-out infinite; }
+@keyframes part-lit { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .pw.lit { animation: none; } }
+.sound-word { margin-top: 2px !important; }
+/* The list of every sound, laid out like the letter list under Learn. */
+#soundList details { border-top: 1px solid var(--border); padding: 10px 0; }
+#soundList summary { display: flex; align-items: center; gap: 8px; list-style: none; }
+#soundList summary::-webkit-details-marker { display: none; }
+#soundList summary::before { content: "▸"; color: var(--muted); width: 12px; }
+#soundList details[open] summary::before { content: "▾"; }
+#soundList summary .unit-name { flex: 1; }
+#soundList .vocab-row { cursor: pointer; border-radius: 10px; }
+#soundList .vocab-row:hover { background: var(--surface-2); }
+#soundList .letter-glyph { width: auto; min-width: 52px; line-height: 1.5; }
+#soundList .vocab-rom { font-style: normal; }
+/* First run: already a learner elsewhere. */
+#haveLink { margin-top: 12px; }
+#haveLink summary { cursor: pointer; color: var(--accent); }
+#haveLink .row input[type=text] { flex: 1; min-width: 0; }
 .next-btn { grid-column: 1 / -1; min-height: 56px; font-size: 1.05rem; border-radius: 16px; margin-top: 4px; }
 .wide-btn { display: block; width: 100%; margin-top: 10px; min-height: 52px; }
 .drill-stats { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
