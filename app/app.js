@@ -223,6 +223,11 @@
     if (run && !target) checkpoint();
   }
   const romFor = (it, folder) => fillAs(it.rom, true, folder === 'female');
+  // The meaning on screen, with who is saying it when the phrase has a man's and a woman's form
+  // ({מֵבִין|מְבִינָה}): "I understand (a woman says)". Only on screen; the narrator says the plain meaning.
+  const hasSpeakerForms = it => /\{(?!>)/.test(it.th || '');
+  const enAs = (it, folder) => (hasSpeakerForms(it) ? `${it.en} (${folder === 'female' ? 'a woman says' : 'a man says'})` : it.en);
+  const myFolder = () => (S.gender === 'female' ? 'female' : 'male');
   // Syllables in a romanization (split at spaces and hyphens). Reverse building is only worth it from 3 syllables up.
   const syllables = rom => fillAs(rom, true, false).replace(/[,.?!]/g, '').split(/[\s-]+/).filter(Boolean).length;
   const needsBuilding = rom => syllables(rom) >= 3;
@@ -796,27 +801,27 @@
     }
     const v1 = voiceFolder();
     const v2 = S.voice === 'both' ? otherVoice(v1) : v1; // Both: hear the phrase in each speaker's own form
-    stage('listen', 'Listen', it.en, romFor(it, v1));
+    stage('listen', 'Listen', enAs(it, v1), romFor(it, v1));
     await en(`Here's how to say: ${it.en}.`);
     await sayRaw(it.th, v1); await wait(700);
     if (it.parts?.length && needsBuilding(it.rom)) {
       await en('Repeat each part after me.');
       for (const p of it.parts) {
         const prom = fillAs(p.rom, true, v1 === 'female');
-        stage('listen', 'Listen', it.en, prom);
+        stage('listen', 'Listen', enAs(it, v1), prom);
         await sayRaw(p.th, v1);
-        stage('speak', 'Repeat', it.en, prom);
+        stage('speak', 'Repeat', enAs(it, v1), prom);
         await wait(repeatGap(fillAs(p.th, false, v1 === 'female')) * 0.6); // pieces get a shorter pause than the whole phrase
       }
       await en('Now the whole thing.');
     }
     for (const v of [v1, v2]) {
-      stage('listen', 'Listen', it.en, romFor(it, v));
+      stage('listen', 'Listen', enAs(it, v), romFor(it, v));
       await sayRaw(it.th, v);
-      stage('speak', 'Repeat', it.en, romOf(it));
+      stage('speak', 'Repeat', enAs(it, myFolder()), romOf(it));
       await wait(repeatGap(thOf(it)));
     }
-    if (it.note) { stage('listen', 'Listen', it.en, romFor(it, v1)); await note(it.note, v1); }
+    if (it.note) { stage('listen', 'Listen', enAs(it, v1), romFor(it, v1)); await note(it.note, v1); }
     introduced(s, id);
   }
   // A new phrase has been taught (or skipped with Next): it joins the quiz rotation.
@@ -851,17 +856,17 @@
       await sayRaw(it.th, v1);
       stage('speak', 'Say the meaning', '', romFor(it, v1));
       await wait(S.pause * 1000);
-      stage('listen', 'Listen', it.en, romFor(it, v2));
+      stage('listen', 'Listen', enAs(it, v2), romFor(it, v2));
       await en(it.en);
       await sayRaw(it.th, v2);
-      stage('speak', 'Repeat', it.en, romOf(it));
+      stage('speak', 'Repeat', enAs(it, myFolder()), romOf(it));
       await wait(repeatGap(text));
       grade(s, a, S.handsFree ? 'ok' : await awaitGrade());
       return;
     }
-    stage('listen', 'Listen', it.en);
+    stage('listen', 'Listen', enAs(it, myFolder()));
     await en(`How do you say: ${it.en}?`);
-    stage('speak', 'Your turn — say it', it.en);
+    stage('speak', 'Your turn — say it', enAs(it, myFolder()));
     let heard = null;
     if (S.mic && SR) { ui.orb.classList.add('mic'); heard = await listen(S.pause * 1000 + 3000); ui.orb.classList.remove('mic'); checkpoint(); }
     else await wait(S.pause * 1000);
@@ -869,9 +874,9 @@
     if (ok === true) ui.feedback.textContent = '✓ Sounded right';
     else if (ok === false) ui.feedback.textContent = '✗ Sounded different — listen';
     else if (S.mic && SR) ui.feedback.textContent = '… Didn’t catch that';
-    stage('listen', 'Listen', it.en, romFor(it, v1));
+    stage('listen', 'Listen', enAs(it, v1), romFor(it, v1));
     await sayRaw(it.th, v1); await wait(400);
-    stage('speak', 'Repeat', it.en, romFor(it, v2));
+    stage('speak', 'Repeat', enAs(it, v2), romFor(it, v2));
     await sayRaw(it.th, v2); await wait(repeatGap(text));
     const g = S.handsFree ? (ok === false ? 'again' : 'ok') : await awaitGrade();
     grade(s, a, g);
@@ -3230,11 +3235,11 @@
         verdict(res.ok, res.ok ? 'Right' : 'Not quite. Listen and read along');
         const a = TONES.check(thOf(t.it), rom);
         if (a) { ui.readText.hidden = true; showWordReveal({ a, rom, en: '' }); } // one syllable: show what gives its tone
-        stage('listen', 'Listen', t.it.en, rom);
+        stage('listen', 'Listen', enAs(t.it, mine), rom);
         if (!a && S.follow) ui.readText.hidden = true; // the follow-along text takes its place
         if (!S.follow) ui.peek.textContent = rom;
         if (a) await sayHidden(thOf(t.it), mine); else await sayRaw(t.it.th, mine);
-        stage('speak', 'Repeat', t.it.en, rom);
+        stage('speak', 'Repeat', enAs(t.it, mine), rom);
         if (!S.follow) ui.peek.textContent = rom;
       });
       await drillEnd(right, total, 'What you read correctly comes back in a few days.');
