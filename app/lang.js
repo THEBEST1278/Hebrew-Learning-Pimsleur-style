@@ -48,6 +48,13 @@
       'שֶׁלָּךְ': 'שֶׁלָּח',
       'אֵלַיִךְ': 'אלייך',
       'עָלַיִךְ': 'עלייך',
+      // The kamatz katan (said o) came out a: kol as kal, botnim as vatnim, tzohorayim as tzaharayim.
+      'כָּל': 'כֹּל',
+      'לְבָטְנִים': 'לבוטנים',
+      'צָהֳרַיִם': 'צֹהֳרַיִם',
+      // Hila said atá (to a man) as at (to a woman); spelled with a final aleph, both voices say ata.
+      'אַתָּה': 'אַתָא',
+      'שֶׁאַתָּה': 'שֶׁאַתָא',
     },
     // The text to send to a voice: every word in say replaced by its spelling for the voice.
     spoken(text) {
