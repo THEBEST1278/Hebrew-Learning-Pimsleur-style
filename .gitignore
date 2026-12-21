@@ -1,3 +1,5 @@
 ﻿.claude/
 _site/
 .jekyll-cache/
+.anki-media/
+*.apkg

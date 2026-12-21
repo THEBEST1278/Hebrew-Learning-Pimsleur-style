@@ -158,6 +158,14 @@ sh tools/bump.sh
 
 It trims the silence, evens out the volume and converts each file (needs ffmpeg).
 
+## Anki deck
+
+The whole course (not the songs) is also an Anki deck, with subdecks for the units, the letters, the
+conversations, the new sentences and the word families, and the same recordings (a native speaker's
+where there is one). `.github/workflows/anki.yml` rebuilds it whenever the course or its audio changes
+and attaches it to the [anki release](../../releases/tag/anki); the Help tab links to it. To build it
+yourself: `pip install genanki && python tools/make_anki.py`.
+
 ## Publishing
 
 The app is plain static files: there is nothing to build. It is published with **GitHub Pages**
