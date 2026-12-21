@@ -17,6 +17,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import unicodedata
 
 import genanki
 
@@ -24,8 +25,18 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 data = json.loads(subprocess.check_output(['node', str(ROOT / 'tools' / 'anki-data.js')], encoding='utf-8'))
 CODE, NAME, DIR = data['code'], data['name'], data['dir']
 AUDIO, NATIVE = data['audio'], data['native']
-TITLE = f'Learn {NAME} by Ear'
-OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / f'Learn-{NAME.replace(" ", "-")}-by-Ear.apkg'
+# The deck is named like the site (its <title>); the file name is the same with hyphens.
+_t = re.search(r'<title>([^<]+)</title>', (ROOT / 'index.html').read_text(encoding='utf-8'))
+TITLE = html.unescape(_t.group(1)).strip() if _t else f'Learn {NAME} by Ear'
+_file = ''.join(c for c in unicodedata.normalize('NFKD', TITLE) if not unicodedata.combining(c))  # a plain-letter file name
+OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / (re.sub(r'\s+', '-', _file) + '.apkg')
+# Words on the cards, in the learner's own language (the narrator's).
+SPANISH = data['narrator'].startswith('es')
+TARGET = NAME[:1].upper() + NAME[1:]
+MINE = 'Español' if SPANISH else 'English'
+WHO = {'a man says': 'dice un hombre', 'a woman says': 'dice una mujer'} if SPANISH else {}
+SECTION_NAMES = (['Unidades', 'Letras y sonidos', 'Conversaciones', 'Frases nuevas', 'Familias de palabras'] if SPANISH
+                 else ['Units', 'Letters', 'Conversations', 'New sentences', 'Word families'])
 
 
 def num(s, bits=62):
@@ -74,10 +85,10 @@ PHRASE = genanki.Model(
     num(f'{CODE} phrase model'), f'{TITLE} · phrase',
     fields=[{'name': n} for n in ('English', 'Target', 'Audio', 'Note', 'Id')],
     templates=[
-        {'name': f'English → {NAME}',
+        {'name': f'{MINE} → {TARGET}',
          'qfmt': '<div class="en">{{English}}</div>',
          'afmt': '{{FrontSide}}<hr id="answer">{{Target}}{{Audio}}{{#Note}}<div class="note">{{Note}}</div>{{/Note}}'},
-        {'name': f'{NAME} → English',
+        {'name': f'{TARGET} → {MINE}',
          'qfmt': '{{Target}}{{Audio}}',
          'afmt': '{{FrontSide}}<hr id="answer"><div class="en">{{English}}</div>{{#Note}}<div class="note">{{Note}}</div>{{/Note}}'},
     ],
@@ -86,7 +97,7 @@ PHRASE = genanki.Model(
 LETTER = genanki.Model(
     num(f'{CODE} letter model'), f'{TITLE} · letter',
     fields=[{'name': n} for n in ('Glyph', 'Name', 'Sound', 'Example', 'Audio', 'Id')],
-    templates=[{'name': 'Letter → sound',
+    templates=[{'name': 'Letra → sonido' if SPANISH else 'Letter → sound',
                 'qfmt': f'<div class="glyph" dir="{DIR}">{{{{Glyph}}}}</div>',
                 'afmt': '{{FrontSide}}<hr id="answer">{{Name}}{{Sound}}{{Example}}{{Audio}}'}],
     css=CSS, sort_field_index=5)
@@ -100,8 +111,7 @@ decks, order = {}, []
 
 
 # Anki sorts subdecks by name: number the sections, and pad unit numbers (Unit 02 before Unit 10).
-SECTIONS = {'Units': '1 · Units', 'Letters': '2 · Letters', 'Conversations': '3 · Conversations',
-            'New sentences': '4 · New sentences', 'Word families': '5 · Word families'}
+SECTIONS = {k: f'{i} · {v}' for i, (k, v) in enumerate(zip(['Units', 'Letters', 'Conversations', 'New sentences', 'Word families'], SECTION_NAMES), 1)}
 
 
 def deck_for(parts):
@@ -128,7 +138,7 @@ for n in data['notes']:
     tgt, audio = '', ''
     for f in n['forms']:
         if f['who']:
-            tgt += f'<div class="who">{esc(f["who"])}</div>'
+            tgt += f'<div class="who">{esc(WHO.get(f["who"], f["who"]))}</div>'
         tgt += target(f['th'], f['rom'])
         audio += ''.join(sound(v, t) for v, t in f['audio'])
     deck.add_note(genanki.Note(model=PHRASE, fields=[esc(n['en']), tgt, audio, esc(n['note'] or ''), n['guid']],

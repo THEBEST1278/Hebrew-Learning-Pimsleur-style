@@ -75,6 +75,6 @@ for (const g of window.LETTERS?.groups || []) {
   }
 }
 process.stdout.write(JSON.stringify({
-  code: L.code, name: L.name, dir: L.dir || 'ltr',
+  code: L.code, name: L.name, dir: L.dir || 'ltr', narrator: L.narrator || 'en-US',
   audio: AUDIO, native: window.NATIVE_AUDIO || {}, notes,
 }));

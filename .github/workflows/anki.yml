@@ -6,6 +6,10 @@ on:
   push:
     branches: [main]
     paths: ['app/**', 'audio/**', 'tools/anki-data.js', 'tools/make_anki.py', '.github/workflows/anki.yml']
+  # Native recordings come in through the Add recordings job, whose commits don't start other jobs.
+  workflow_run:
+    workflows: ['Add recordings']
+    types: [completed]
   workflow_dispatch:
 permissions:
   contents: write
