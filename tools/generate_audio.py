@@ -46,9 +46,17 @@ def syllables(word):
 SAY = json.loads(subprocess.check_output(['node', '-e', "process.stdout.write(JSON.stringify(require(process.argv[1]).say || {}))", str(ROOT / 'app' / 'lang.js')], encoding='utf-8'))
 
 
+# The dagesh (the dot in a letter) changes the sound only in bet, kaf and pe (b / v, k / ch, p / f).
+# In every other letter both voices misread it, adding a vowel: תּוֹדָה came out tevoda, אַתָּה atea,
+# אַנְגְּלִית angelit, בְּבַקָּשָׁה bevakesha. So the voices get the text without it; the screen keeps it.
+NO_SOUND_DAGESH = re.compile('([\u05D0\u05D2-\u05D9\u05DA\u05DC-\u05E2\u05E3\u05E5-\u05EA][\u05B0-\u05BB\u05BD-\u05C7]*)\u05BC')
+
+
 def spoken(text):
-    """The text as sent to the voice: each word in SAY replaced by its spelling for the voice."""
-    return re.sub(f'[{HEBREW}]+', lambda m: SAY.get(m.group(0), m.group(0)), text)
+    """The text as sent to the voice: each word in SAY replaced by its spelling for the voice,
+    and the dagesh dropped where it doesn't change the sound."""
+    said = re.sub(f'[{HEBREW}]+', lambda m: SAY.get(m.group(0), m.group(0)), text)
+    return NO_SOUND_DAGESH.sub(r'\1', said)
 
 
 def word_timing(text, bounds, said=None):
@@ -147,13 +155,15 @@ async def main():
     texts = json.loads(subprocess.check_output(['node', str(ROOT / 'tools' / 'list-texts.js')], encoding='utf-8'))
     if '--redo-say' in sys.argv:
         # Record again everything with a respelled word (after app/lang.js: say changed).
-        redo = [t for t in texts if spoken(t) != t] + [w for w in SAY]
+        manifest = ROOT / 'app' / 'audio-manifest.js'
+        known = json.JSONDecoder().raw_decode(manifest.read_text(encoding='utf-8').split('=', 1)[1].strip())[0] if manifest.exists() else {}
+        redo = sorted({t for t in list(texts) + list(known) + list(SAY) if spoken(t) != t})
         old = load_timing()
         for t in redo:
             for f in VOICES:
                 (ROOT / 'audio' / f / f'{key(t)}.mp3').unlink(missing_ok=True)
             old.pop(key(t), None)
-        save_timing(old, texts + list(SAY))
+        save_timing(old, list(texts) + list(known) + list(SAY))
         print(f'recording {len(redo)} texts again')
     PROGRESS['texts'] = texts
     sem = asyncio.Semaphore(10)

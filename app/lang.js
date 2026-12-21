@@ -51,7 +51,10 @@
     },
     // The text to send to a voice: every word in say replaced by its spelling for the voice.
     spoken(text) {
-      return text.replace(/[\u0591-\u05F4\uFB1D-\uFB4F]+/g, w => api.say[w] || w);
+      // and the dagesh dropped where it doesn't change the sound (only bet, kaf and pe change):
+      // the voices misread it, adding a vowel (tools/generate_audio.py: NO_SOUND_DAGESH).
+      return text.replace(/[\u0591-\u05F4\uFB1D-\uFB4F]+/g, w => api.say[w] || w)
+        .replace(/([\u05D0\u05D2-\u05D9\u05DA\u05DC-\u05E2\u05E3\u05E5-\u05EA][\u05B0-\u05BB\u05BD-\u05C7]*)\u05BC/g, '$1');
     },
     // Where synced progress is stored. Empty: sync is off. Deploy worker/ (see its README) and put its URL here.
     syncUrl: 'https://learn-hebrew-sync.businessempire767.workers.dev',
