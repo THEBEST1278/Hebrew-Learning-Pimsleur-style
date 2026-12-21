@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Learn Hebrew by Ear</title>
   <meta name="description" content="Free audio-first modern Hebrew course: listen, recall out loud, and review with spaced repetition. No reading required.">
-  <link rel="stylesheet" href="app/style.css?v=15">
+  <link rel="stylesheet" href="app/style.css?v=16">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#1f4fa3">
   <link rel="icon" type="image/png" href="app/icons/icon-192.png">
@@ -88,6 +88,18 @@
           </div>
           <ol id="todaySteps" class="today-steps"></ol>
         </div>
+        <!-- The course as an Anki deck: shown until hidden on this device. -->
+        <div id="ankiNudge" class="card anki-nudge">
+          <p class="small"><b>Prefer flashcards?</b> This whole course is also an <a href="https://apps.ankiweb.net/" target="_blank" rel="noopener">Anki</a> deck, with the same audio. <a href="https://github.com/THEBEST1278/Hebrew-Learning-Pimsleur-style/releases/download/anki/Learn-Hebrew-by-Ear.apkg">Download the deck</a> <span class="muted">(25 MB)</span></p>
+          <button id="ankiNudgeHide" class="link" type="button" aria-label="Hide">✕</button>
+        </div>
+        <script>
+          (() => {
+            const k = 'ankiNudge:hebrew-learning-pinsleur-style', el = document.getElementById('ankiNudge');
+            try { if (localStorage.getItem(k)) el.hidden = true; } catch {}
+            document.getElementById('ankiNudgeHide').onclick = () => { el.hidden = true; try { localStorage.setItem(k, '1'); } catch {} };
+          })();
+        </script>
         <button id="statusChip" class="chip" type="button"></button>
         <p id="voiceInfo" class="muted small"></p>
         <p id="offlineNudge" class="muted small center" hidden><span id="offlineNudgeText"></span> <button id="offlineNudgeBtn" class="link">Download for offline</button></p>
@@ -486,18 +498,18 @@
     <div id="wordCardBody"></div>
   </div>
 
-  <script src="app/lang.js?v=15"></script>
-  <script src="app/course.js?v=15"></script>
-  <script src="app/dialogues.js?v=15"></script>
-  <script src="app/songs.js?v=15"></script>
-  <script src="app/letters.js?v=15"></script>
-  <script src="app/audio-manifest.js?v=15"></script>
-  <script src="app/audio-timing.js?v=15"></script>
-  <script src="app/native-audio.js?v=15"></script>
-  <script src="app/etymology.js?v=15"></script>
-  <script src="app/lexicon.js?v=15"></script>
-  <script src="app/tones.js?v=15"></script>
-  <script src="app/drills.js?v=15"></script>
-  <script src="app/app.js?v=15"></script>
+  <script src="app/lang.js?v=16"></script>
+  <script src="app/course.js?v=16"></script>
+  <script src="app/dialogues.js?v=16"></script>
+  <script src="app/songs.js?v=16"></script>
+  <script src="app/letters.js?v=16"></script>
+  <script src="app/audio-manifest.js?v=16"></script>
+  <script src="app/audio-timing.js?v=16"></script>
+  <script src="app/native-audio.js?v=16"></script>
+  <script src="app/etymology.js?v=16"></script>
+  <script src="app/lexicon.js?v=16"></script>
+  <script src="app/tones.js?v=16"></script>
+  <script src="app/drills.js?v=16"></script>
+  <script src="app/app.js?v=16"></script>
 </body>
 </html>

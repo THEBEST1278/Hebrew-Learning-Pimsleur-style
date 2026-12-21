@@ -645,3 +645,9 @@ p > span[lang="he"] { white-space: nowrap; }
 .guide-card h2 { margin: 4px 0 12px; font-size: 1.3rem; padding-right: 36px; }
 .guide-steps { padding-left: 20px; margin: 0 0 12px; display: grid; gap: 10px; }
 .guide-card .wide-btn { width: 100%; margin-top: 8px; }
+
+/* ---------- Anki deck note on the Words home ---------- */
+.anki-nudge { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 10px 12px 10px 16px; }
+.anki-nudge[hidden] { display: none; }
+.anki-nudge p { margin: 0; flex: 1; }
+.anki-nudge button.link { padding: 2px 6px; min-height: 0; color: var(--muted); text-decoration: none; }
