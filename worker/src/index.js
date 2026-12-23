@@ -15,7 +15,8 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const m = url.pathname.match(/^\/u\/([^/]+)(\/ws)?$/);
     if (!m) return new Response('Learn Hebrew sync', { headers: cors });
-    const name = decodeURIComponent(m[1]).toLowerCase();
+    let name = '';
+    try { name = decodeURIComponent(m[1]).toLowerCase(); } catch {}
     if (!NAME.test(name)) return new Response('bad name', { status: 400, headers: cors });
     const obj = env.LEARNERS.get(env.LEARNERS.idFromName(name));
     const res = await obj.fetch(req);
@@ -76,7 +77,16 @@ const json = data => new Response(JSON.stringify(data), { headers: { 'Content-Ty
 
 // Same rules as the app: newest change wins per phrase, daily activity keeps the larger count,
 // lessons/songs keep the later finish time, settings come from the device that saved last.
+// A reset (its time) drops everything older, on both sides.
+function since(d, t) {
+  const later = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v > t));
+  const days = o => Object.fromEntries(Object.entries(o || {}).filter(([k]) => { const [y, m, n] = k.split('-').map(Number); return Date.UTC(y, m - 1, n) > t + 14 * 3600000; }));
+  return { ...d, items: Object.fromEntries(Object.entries(d.items || {}).filter(([, v]) => (v.updated || 0) > t)), log: days(d.log), secs: days(d.secs), lessons: later(d.lessons), songs: later(d.songs) };
+}
 function merge(base, add) {
+  const was = base.reset || 0, now = Math.min(+add.reset || 0, Date.now() + 60000);
+  if (now > was) base = { ...since(base, now), reset: now };
+  else if (was > now) add = since(add, was);
   const out = { ...base, items: { ...(base.items || {}) }, log: { ...(base.log || {}) }, secs: { ...(base.secs || {}) }, lessons: { ...(base.lessons || {}) }, songs: { ...(base.songs || {}) } };
   for (const [id, r] of Object.entries(add.items || {})) {
     const l = out.items[id];

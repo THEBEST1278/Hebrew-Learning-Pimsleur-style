@@ -42,7 +42,6 @@
   }
   try { profile = localStorage.getItem(PROFILE_KEY); profiles = JSON.parse(localStorage.getItem(PROFILES_KEY)) || []; } catch {}
   const KEY = profile ? `${BASE_KEY}:${profile}` : BASE_KEY;
-  const DAY = 86400000;
   const LADDER = [8, 30, 90, 240]; // seconds between in-session recalls
   const DEFAULTS = { name: '', gender: null, partner: 'male', native: true, voice: 'both', thaiRate: 0.8, pause: 4, mic: false, handsFree: false, peek: false, follow: true };
 
@@ -71,9 +70,12 @@
     store.lessonsV = 3;
   }
   const S = store.settings;
+  // The unit picked to go on with, by its key (it was a number, which moves when a unit is added).
+  for (const k of ['focusUnit', 'talkUnit']) if (typeof S[k] === 'number') S[k] = UNITS[S[k]]?.key;
   // Writes this device's copy; by default also queues a push to the sync server (see live sync below).
   const save = (push = true) => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} if (push) queuePush(); };
   const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const daysFromNow = k => { const d = new Date(startOfToday()); d.setDate(d.getDate() + k); return d.getTime(); }; // some days have 23 or 25 hours
   const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   // A card id is a phrase id (speaking card, EN→TH) or phrase id + "~r" (meaning card, TH→EN).
   const cardOf = cid => { const i = cid.indexOf('~'); const id = i < 0 ? cid : cid.slice(0, i); return { id, it: BY_ID[id], dir: i < 0 ? 'p' : 'r' }; };
@@ -90,14 +92,14 @@
       const list = JSON.parse(localStorage.getItem(PROFILES_KEY) || '[]');
       // Same person under another name: "clem-k3f9", "Clem", "Clem C", "clem_c" all count.
       const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const same = p => p.slug !== urlUser && (norm(p.slug.replace(/-[a-z0-9]{4}$/, '')) === norm(urlUser) || norm(p.name).startsWith(norm(urlUser)));
+      const same = p => p.slug !== urlUser && (norm(p.slug.replace(/-[a-z0-9]{4}$/, '')) === norm(urlUser) || [norm(p.name), norm(String(p.name).trim().split(/[\s_.-]+/)[0])].includes(norm(urlUser)));
       const dupes = list.filter(same);
       for (const d of dupes) absorb(d.slug);
       if (dupes.length) localStorage.setItem(PROFILES_KEY, JSON.stringify(list.filter(p => !dupes.includes(p))));
       // Progress made before learners had names lives under the bare key; the first personal link takes it.
       const legacy = JSON.parse(localStorage.getItem(BASE_KEY) || 'null');
       if (legacy && Object.keys(legacy.items || {}).length && !store.legacyV) {
-        merge(legacy);
+        merge({ ...legacy, reset: store.reset });
         if (!S.gender && legacy.settings?.gender) Object.assign(S, legacy.settings);
         store.legacyV = 1;
       }
@@ -109,7 +111,7 @@
   function absorb(slug) {
     const other = JSON.parse(localStorage.getItem(`${BASE_KEY}:${slug}`) || 'null');
     if (!other) return false;
-    merge(other);
+    merge({ ...other, reset: store.reset });
     if (!S.gender && other.settings?.gender) Object.assign(S, other.settings);
     localStorage.removeItem(`${BASE_KEY}:${slug}`);
     return true;
@@ -183,6 +185,7 @@
     const id = AUDIO[text];
     if (!id) return Promise.resolve(false);
     folder = folder || voiceFolder();
+    endPlayback?.(); // one player: whatever was playing is over, so nothing waits for it
     const native = !!nativeOf(text, folder);
     const h = hush;
     return new Promise(res => {
@@ -194,7 +197,8 @@
         if (follow) endLyric();
         res(ok || hush !== h); // interrupted on purpose: don't fall back to TTS
       };
-      const t = setTimeout(() => fin(true), 15000);
+      // Never started (no connection) or stuck: stop it, so it can't come in late over the next thing.
+      const t = setTimeout(() => { fin(player.currentTime > 0); player.pause(); }, 20000);
       player.onended = () => fin(true);
       player.onpause = () => fin(true);
       player.onerror = () => fin(false);
@@ -209,6 +213,7 @@
   // `target` (optional): where to show the follow-along text outside a lesson, e.g. a word-list row.
   async function speakThai(text, folder, rate, target) {
     folder = folder || voiceFolder();
+    endPlayback?.();
     showLyric(text, folder, target);
     if (!(await playRecorded(text, folder, rate))) { endLyric(); await rawSpeak(text, 'th', rate || S.thaiRate); }
   }
@@ -675,9 +680,13 @@
   async function wait(ms) {
     const end = Date.now() + ms;
     while (Date.now() < end) { checkpoint(); await tick(Math.min(100, end - Date.now())); }
+    await replayDone();
     checkpoint();
   }
-  async function en(text) { checkpoint(); await rawSpeak(text, 'en', 1); checkpoint(); }
+  // Replay pressed in the middle of a lesson: the lesson goes on once it has been heard.
+  let replaying = null;
+  async function replayDone() { while (replaying) { checkpoint(); await tick(50); } }
+  async function en(text) { checkpoint(); await replayDone(); await rawSpeak(text, 'en', 1); checkpoint(); }
   async function th(text) { checkpoint(); await speakThai(text); checkpoint(); }
   // Time for the learner to repeat a Thai phrase out loud.
   const repeatGap = text => (1600 + text.length * 140) / Math.min(1, S.thaiRate);
@@ -764,7 +773,7 @@
     else if (first === 'easy') { interval = Math.ceil(Math.max(interval, 1) * ease * 1.3); ease += 0.15; }
     else if (first === 'ok') interval = Math.max(interval + 1, Math.ceil(interval * 1.2)); // auto mode: a little further, less than Good
     else interval = interval <= 1 ? 3 : Math.ceil(interval * ease);
-    store.items[id] = { ease, interval, lapses, reps: prev.reps + 1, due: startOfToday() + interval * DAY, updated: Date.now() };
+    store.items[id] = { ease, interval, lapses, reps: prev.reps + 1, due: daysFromNow(interval), updated: Date.now() };
   }
 
   // "I already know this": skip both cards and bring them back in a week.
@@ -772,7 +781,7 @@
     for (const cid of [id, id + '~r']) {
       const prev = store.items[cid] || { ease: 2.5, interval: 0, reps: 0, lapses: 0 };
       const interval = Math.max(7, prev.interval);
-      store.items[cid] = { ...prev, interval, reps: prev.reps + 1, due: startOfToday() + interval * DAY, updated: Date.now() };
+      store.items[cid] = { ...prev, interval, reps: prev.reps + 1, due: daysFromNow(interval), updated: Date.now() };
     }
   }
 
@@ -999,7 +1008,7 @@
     const mine = ALL.filter(i => i.unit === u);
     const fresh = mine.filter(i => !store.items[i.id]).map(i => i.id);
     const practice = mine.filter(i => store.items[i.id]).flatMap(i => [i.id + '~r', i.id]);
-    if (fresh.length) { S.focusUnit = u; save(); }
+    if (fresh.length) { S.focusUnit = unitKey(u); save(); }
     beginSession();
     talkMode = false;
     document.body.dataset.level = levelOf(UNITS[u]);
@@ -1008,7 +1017,7 @@
       setBar('line');
       await narrate(`${UNITS[u].title.replace('·', '.')}. ${fresh.length && practice.length ? 'New words, and the ones you know for practice.' : fresh.length ? 'New words.' : 'All of it again, for practice.'}`);
       await runCards(newRound(practice.map(id => ({ id, nextAt: 0, review: true, practice: true })), fresh, u));
-      if (S.focusUnit === u && !hasNewWords(u)) delete S.focusUnit;
+      if (S.focusUnit === unitKey(u) && !hasNewWords(u)) delete S.focusUnit;
       stage('listen', 'Done!', '');
       setBar('none');
       await narrate(`Great work. That's the end of this unit.`);
@@ -1016,7 +1025,8 @@
     finish();
   }
   function nextWordsUnit() {
-    if (S.focusUnit != null && hasNewWords(S.focusUnit)) return S.focusUnit;
+    const picked = unitIndex(S.focusUnit);
+    if (picked >= 0 && hasNewWords(picked)) return picked;
     for (let u = 0; u < window.COURSE.units.length; u++) if (hasNewWords(u)) return u;
     return null;
   }
@@ -1196,7 +1206,9 @@
     } catch (e) { if (e !== STOP) console.error(e); }
     finish();
   }
-  const letterOpen = new Set();
+  // Which groups of a list are open: the current one, unless a group was opened or closed by hand.
+  const keepOpen = (map, id, det, head) => head.addEventListener('click', e => { if (!e.defaultPrevented) map.set(id, !det.open); });
+  const letterOpen = new Map();
   function renderLetters() {
     const list = $('letterList');
     list.innerHTML = '';
@@ -1204,9 +1216,9 @@
     LETTER_GROUPS.forEach((g, gi) => {
       const items = LETTERS_ALL.filter(i => i.group === gi);
       const det = document.createElement('details');
-      det.open = letterOpen.size ? letterOpen.has(gi) : gi === current;
-      det.ontoggle = () => (det.open ? letterOpen.add(gi) : letterOpen.delete(gi));
+      det.open = letterOpen.get(gi) ?? gi === current;
       const sum = document.createElement('summary');
+      keepOpen(letterOpen, gi, det, sum);
       const name = document.createElement('span');
       name.className = 'unit-name';
       const learned = items.filter(i => store.items[i.id]).length;
@@ -1233,7 +1245,7 @@
         row.onclick = () => openLetterCard(it);
         row.tabIndex = 0;
         row.setAttribute('role', 'button');
-        row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLetterCard(it); } };
+        row.onkeydown = e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openLetterCard(it); } };
         const glyph = document.createElement('span');
         glyph.className = `letter-glyph kind-${it.kind}`;
         glyph.lang = LANG.code;
@@ -1304,7 +1316,7 @@
   const NATIVE_RATE = 1.0; // the opening and closing conversations play at natural speed
   const TALK_LADDER = [8, 30, 90, 240]; // seconds: graduated interval recall within a lesson
   function nextTalk() {
-    if (S.talkUnit != null && DIALOGUES[unitKey(S.talkUnit)] && !store.lessons[unitKey(S.talkUnit)]) return S.talkUnit;
+    if (unitIndex(S.talkUnit) >= 0 && DIALOGUES[S.talkUnit] && !store.lessons[S.talkUnit]) return unitIndex(S.talkUnit);
     for (let u = 0; u < UNITS.length; u++) if (DIALOGUES[unitKey(u)] && !store.lessons[unitKey(u)]) return u;
     return null;
   }
@@ -1474,16 +1486,17 @@
     await narrate(`Here's the conversation again at natural speed. Notice how much more you understand now.`);
     await playDialogue(d, true, NATIVE_RATE);
     store.lessons[unitKey(u)] = Date.now();
-    if (S.talkUnit === u) delete S.talkUnit;
+    if (S.talkUnit === unitKey(u)) delete S.talkUnit;
     store.log[dayKey()] = (store.log[dayKey()] || 0) + n;
-    store.secs[dayKey()] = (store.secs[dayKey()] || 0) + Math.round((Date.now() - t0) / 1000);
+    store.secs[dayKey()] = (store.secs[dayKey()] || 0) + Math.round((Date.now() - t0 - run.pausedMs) / 1000);
     save();
     phase('Lesson complete', 100);
   }
 
   function beginSession(letters = false, drill = false) {
+    silence(); endPlayback?.(); soundSay++; // a list still playing stops here
     inSession = true;
-    run = { stopped: false, paused: false };
+    run = { stopped: false, paused: false, pausedMs: 0 };
     hideLyric(); reveal = false;
     // Unlock audio playback on phones while we're still inside the tap.
     const firstId = Object.values(AUDIO)[0];
@@ -1524,7 +1537,7 @@
         setBar('line');
         await narrate('Now some new words.');
         await runCards(newRound([], fresh));
-        if (S.focusUnit === unit && !hasNewWords(unit)) delete S.focusUnit;
+        if (S.focusUnit === unitKey(unit) && !hasNewWords(unit)) delete S.focusUnit;
       }
       stage('listen', 'Done!', '');
       setBar('none');
@@ -1576,8 +1589,8 @@
   function togglePause() {
     if (!run) return;
     run.paused = !run.paused;
-    if (run.paused) { silence(); try { recognizer?.abort(); } catch {} }
-    else hideWordCard();
+    if (run.paused) { run.pausedAt = Date.now(); silence(); try { recognizer?.abort(); } catch {} }
+    else { run.pausedMs += Date.now() - run.pausedAt; silence(); endPlayback?.(); hideWordCard(); }
     ui.pause.textContent = run.paused ? '▶' : '⏸';
     ui.pause.setAttribute('aria-label', run.paused ? 'Resume' : 'Pause');
   }
@@ -1698,9 +1711,9 @@
     ui.count.textContent = `${s.done} of ${s.total} done`;
   }
   function streak() {
-    let n = 0, t = Date.now();
-    if (!store.log[dayKey(t)]) t -= DAY; // today not done yet doesn't break the streak
-    while (store.log[dayKey(t)]) { n++; t -= DAY; }
+    let n = 0, back = 0;
+    if (!store.log[dayKey()]) back = 1; // today not done yet doesn't break the streak
+    while (store.log[dayKey(daysFromNow(-back))]) { n++; back++; }
     return n;
   }
   function renderHome() {
@@ -1769,7 +1782,7 @@
     });
     // The Talk lesson for the first unit whose words are learned and whose lesson is not done.
     const ready = UNITS.findIndex(u => DIALOGUES[u.key] && !store.lessons[u.key] && unitLearned(u.key));
-    if (ready >= 0) steps.push({ what: `Talk: ${lessonName(ready)}`, why: `You know its words now. About ${8 + DIALOGUES[UNITS[ready].key].lines.length * 2} minutes, hands free.`, go: ['Go', () => { S.talkUnit = ready; save(); show('talk'); }] });
+    if (ready >= 0) steps.push({ what: `Talk: ${lessonName(ready)}`, why: `You know its words now. About ${8 + DIALOGUES[UNITS[ready].key].lines.length * 2} minutes, hands free.`, go: ['Go', () => { S.talkUnit = UNITS[ready].key; save(); show('talk'); }] });
     else if (unit != null) steps.push({ later: true, what: 'Talk: after this unit', why: `Its lesson opens when you've learned the words of ${UNITS[unit].title.replace(/^Unit \d+ · /, '')}.` });
     // Letters from the second unit on, and Listen once there is something to practise.
     const learnedUnits = UNITS.filter(u => unitLearned(u.key)).length;
@@ -1924,7 +1937,7 @@
     for (const L of lines) await step(async () => { stage('listen', L.section, L.en, L.rom); await sayText(L.th, folder); await wait(500); });
     store.songs[song.id] = Date.now();
     store.log[dayKey()] = (store.log[dayKey()] || 0) + (lines.length || song.words.length + song.more.length);
-    store.secs[dayKey()] = (store.secs[dayKey()] || 0) + Math.round((Date.now() - t0) / 1000);
+    store.secs[dayKey()] = (store.secs[dayKey()] || 0) + Math.round((Date.now() - t0 - run.pausedMs) / 1000);
     save();
     phase('Done', 100);
   }
@@ -1943,8 +1956,12 @@
   }
   function renderSongs() {
     const box = $('songList');
-    box.innerHTML = '';
     const showRom = $('songRom').checked;
+    // Nothing new to show: leave it alone, so a video that is playing and an open word list stay.
+    const now = JSON.stringify([showRom, SONGS.map(s => !!store.songs[s.id])]);
+    if (box.dataset.shown === now) return;
+    box.dataset.shown = now;
+    box.innerHTML = '';
     for (const song of SONGS) {
       const card = document.createElement('div');
       card.className = 'card song';
@@ -2068,14 +2085,16 @@
   $('songRom').onchange = renderSongs;
 
   // ---------- vocabulary list ----------
-  const vocabOpen = new Set();
+  const vocabOpen = new Map();
   // Rows are only made for units that are open (the rest when opened), and a search opens units only
   // until about this many matches show: rebuilding all ~1000 rows on every key froze slower phones.
   const SEARCH_OPEN_ROWS = 80;
   let vocabTimer = 0; // a search waiting for typing to pause
   function renderVocab() {
     clearTimeout(vocabTimer);
-    const q = $('vocabSearch').value.trim().toLowerCase();
+    // Looks in the meaning, the pronunciation and the word itself; accents and marks may be left out.
+    const plain = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const q = plain($('vocabSearch').value.trim());
     const learnedOnly = $('vocabLearned').checked;
     const showRom = $('vocabRom').checked;
     const list = $('vocabList');
@@ -2085,7 +2104,7 @@
     window.COURSE.units.forEach((u, ui_) => {
       const items = ALL.filter(i => i.unit === ui_)
         .filter(i => !learnedOnly || store.items[i.id])
-        .filter(i => !q || i.en.toLowerCase().includes(q) || romOf(i).toLowerCase().includes(q));
+        .filter(i => !q || [i.en, romOf(i), thOf(i)].some(t => plain(t).includes(q)));
       if (!items.length) return;
       if (levelOf(u) !== lastLevel) {
         lastLevel = levelOf(u);
@@ -2096,13 +2115,11 @@
       }
       const det = document.createElement('details');
       det.className = 'level-' + levelOf(u);
-      det.open = q ? shown < SEARCH_OPEN_ROWS : vocabOpen.size ? vocabOpen.has(ui_) : ui_ === current;
+      det.open = q ? shown < SEARCH_OPEN_ROWS : vocabOpen.get(ui_) ?? ui_ === current;
       if (det.open) shown += items.length;
-      det.ontoggle = () => {
-        if (det.open) fillRows();
-        if (!q) det.open ? vocabOpen.add(ui_) : vocabOpen.delete(ui_); // units a search opened aren't remembered
-      };
+      det.ontoggle = () => { if (det.open) fillRows(); };
       const sum = document.createElement('summary');
+      if (!q) keepOpen(vocabOpen, ui_, det, sum); // units a search opened aren't remembered
       const name = document.createElement('span');
       name.className = 'unit-name';
       name.textContent = `${u.title} (${items.length})`;
@@ -2110,7 +2127,7 @@
       if (!inSession) {
         const fresh = hasNewWords(ui_);
         const b = document.createElement('button');
-        b.className = 'study-next' + (fresh && S.focusUnit === ui_ ? ' on' : '');
+        b.className = 'study-next' + (fresh && S.focusUnit === u.key ? ' on' : '');
         b.textContent = fresh ? 'Learn' : 'Replay';
         b.title = fresh ? 'Learn this unit now; the daily Start continues with it' : 'Practise this unit again (its review schedule is not changed)';
         b.onclick = e => { e.preventDefault(); startUnit(ui_); };
@@ -2199,7 +2216,7 @@
     LETTER_GROUPS.forEach((g, gi) => addRow(g.title, g.title, LETTERS_ALL.filter(i => i.group === gi), 'letters', letterUnits));
 
     const days = [];
-    for (let k = 13; k >= 0; k--) { const t = Date.now() - k * DAY; days.push({ t, n: store.log[dayKey(t)] || 0 }); }
+    for (let k = 13; k >= 0; k--) { const t = daysFromNow(-k); days.push({ t, n: store.log[dayKey(t)] || 0 }); }
     const max = Math.max(1, ...days.map(d => d.n));
     const act = $('activity');
     act.innerHTML = '';
@@ -2283,8 +2300,11 @@
   $('vocabLearned').onchange = renderVocab;
   $('vocabRom').onchange = renderVocab;
   $('reset').onclick = () => {
-    if (!confirm('Erase all progress on this device?')) return;
-    store.items = {}; store.log = {}; store.secs = {}; save(); renderHome();
+    if (!confirm(`Erase all your progress${syncOn() ? ', on every device where you use this name' : ''}? This can’t be undone.`)) return;
+    store.items = {}; store.log = {}; store.secs = {}; store.lessons = {}; store.songs = {};
+    delete S.focusUnit; delete S.talkUnit; delete S.letterFocus;
+    store.reset = Date.now(); // the other devices and the server drop what is older than this
+    save(); renderHome();
   };
   // Back up: with a key it saves straight to the folder; without, it downloads <name>.json to upload there.
   $('exportBtn').onclick = () => {
@@ -2347,7 +2367,16 @@
   const syncOn = () => !!SYNC_URL && !!profile && navigator.onLine !== false;
 
   // Newest change wins per phrase; daily activity keeps the larger count.
+  // After a reset, only what came later counts, wherever it was saved.
+  function since(d, t) {
+    const later = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v > t));
+    const days = o => Object.fromEntries(Object.entries(o || {}).filter(([k]) => { const [y, m, n] = k.split('-').map(Number); return Date.UTC(y, m - 1, n) > t + 14 * 3600000; }));
+    return { ...d, items: Object.fromEntries(Object.entries(d.items || {}).filter(([, v]) => (v.updated || 0) > t)), log: days(d.log), secs: days(d.secs), lessons: later(d.lessons), songs: later(d.songs) };
+  }
   function merge(remote) {
+    const here = store.reset || 0, there = remote.reset || 0;
+    if (there > here) { Object.assign(store, since(store, there)); store.reset = there; }
+    else if (here > there) remote = since(remote, here);
     for (const [id, r] of Object.entries(remote.items || {})) {
       const l = store.items[id];
       if (!l || (r.updated || 0) > (l.updated || 0) || ((r.updated || 0) === (l.updated || 0) && r.reps > l.reps)) store.items[id] = r;
@@ -2370,7 +2399,7 @@
   }
   // A device that is not set up yet (no gender chosen) sends no settings, so it never wipes the
   // learner's real settings from the server; it takes them from there instead.
-  const snapshot = () => JSON.stringify({ name: S.name, items: store.items, log: store.log, secs: store.secs, lessons: store.lessons, songs: store.songs, ...(S.gender ? { settings: S } : {}) });
+  const snapshot = () => JSON.stringify({ name: S.name, items: store.items, log: store.log, secs: store.secs, lessons: store.lessons, songs: store.songs, reset: store.reset, ...(S.gender ? { settings: S } : {}) });
   async function api(method, body) {
     const r = await fetch(`${SYNC_URL}/u/${encodeURIComponent(profile)}`, {
       method, cache: 'no-store',
@@ -2381,14 +2410,16 @@
     if (!r.ok) throw new Error(`sync server said ${r.status}`);
     return r.json();
   }
+  const progressNow = () => JSON.stringify([store.items, store.log, store.secs, store.lessons, store.songs]);
   function applyRemote(data) {
     if (!data) return;
+    const before = progressNow();
     merge(data);
     if (!S.gender && data.settings?.gender) Object.assign(S, data.settings);
     sync.last = Date.now(); delete sync.error;
     saveSync(); save(false);
     if (!inSession && !ui.setup.hidden && S.gender) show('home');
-    else if (!inSession && ui.session.hidden && ui.setup.hidden) renderHome();
+    else if (!inSession && ui.session.hidden && ui.setup.hidden && progressNow() !== before) renderHome();
   }
   // Push: this device's progress, merged on the server; what comes back is the union of all devices.
   async function pushNow() {
@@ -2579,7 +2610,11 @@
   $('knowLink').onclick = pressKnow;
   function pressNext() { if (run && !run.paused) { run.next = true; interrupt(); } }
   $('nextLink').onclick = pressNext;
-  $('replay').onclick = () => { if (currentText) { silence(); speakThai(currentText, currentFolder); } };
+  $('replay').onclick = () => {
+    if (!currentText) return;
+    silence();
+    const mine = replaying = speakThai(currentText, currentFolder).catch(() => {}).finally(() => { if (replaying === mine) replaying = null; });
+  };
   function setVoice(v) {
     S.voice = v; save();
     const label = VOICE_NAMES[v];
@@ -2598,7 +2633,9 @@
       else if (e.key === 'ArrowRight') $('cardNext').click();
       return;
     }
-    if (ui.session.hidden || e.target.closest('input,select,button')) return;
+    if (ui.session.hidden || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,select,textarea')) return;
+    if ((e.key === ' ' || e.key === 'Enter') && e.target.closest('button,summary,a,[role=button]')) return; // it presses that button
+    if (drillMode && /^[123ak]$/i.test(e.key)) return; // no ratings and no Auto there
     if (e.key === ' ') { e.preventDefault(); togglePause(); }
     else if (e.key === 'Escape') stopSession();
     else if (['1', '2', '3'].includes(e.key)) pressGrade(['again', 'good', 'easy'][+e.key - 1]);
@@ -2782,11 +2819,13 @@
       row.append(...btns);
       const all = h('button', 'link play-all', '▶ Hear them one after another');
       all.onclick = async () => {
-        const mine = wordRun + 1;
+        let at = 0;
         for (let k = 0; k < words.length; k++) {
-          if (k && wordRun !== mine + k - 1) return; // something else was tapped
+          if (k && wordRun !== at) return; // something else was tapped
           showToneDetail(box, words[k]);
-          await playEntry(words[k], btns[k]);
+          const said = playEntry(words[k], btns[k]);
+          at = wordRun;
+          await said;
           await tick(350);
         }
       };
@@ -3419,9 +3458,9 @@
       if (!cards.length) return;
       const t = soundSum(cards), started = cards.filter(soundTried).length;
       const det = h('details');
-      det.open = soundOpen.size ? soundOpen.has(gi) : gi === current;
-      det.ontoggle = () => (det.open ? soundOpen.add(gi) : soundOpen.delete(gi));
+      det.open = soundOpen.get(gi) ?? gi === current;
       const head = h('summary');
+      keepOpen(soundOpen, gi, det, head);
       head.append(h('span', 'unit-name', `${g.title} (${started ? `${started} of ` : ''}${cards.length})` + (t.n ? ` · ${Math.round((t.ok / t.n) * 100)}%` : '')));
       const b = h('button', 'study-next', 'Practise');
       b.title = `Go through all ${cards.length} of this group as flashcards`;
@@ -3432,7 +3471,7 @@
       list.append(det);
     });
   }
-  const soundOpen = new Set();
+  const soundOpen = new Map();
   // Outside a lesson: says each piece with its parts lit, one after the other.
   async function playParts(parts) {
     const mine = ++soundSay, folder = voiceFolder();
@@ -3637,9 +3676,21 @@
     .flatMap(id => ['male', 'female'].map(v => new URL(`audio/${v}/${id}.mp3`, location.href).href))
     .concat(Object.entries(NATIVE).flatMap(([id, by]) => [['m', 'male'], ['f', 'female']]
       .filter(([k]) => by[k]).map(([, v]) => new URL(`audio/native/${v}/${id}.mp3`, location.href).href)));
+  // Recordings that were corrected keep their file name (app/audio-fixed.js: id -> version that fixed it).
+  // A copy saved on this device before that is dropped, so the corrected one is used.
+  const FIXED_KEY = AUDIO_CACHE + '-fixed';
+  async function dropOldAudio(c) {
+    const fixed = Object.entries(window.AUDIO_FIXED || {}), newest = Math.max(0, ...fixed.map(([, v]) => v));
+    let seen = 0;
+    try { seen = +localStorage.getItem(FIXED_KEY) || 0; } catch { return; }
+    if (newest <= seen) return;
+    for (const [id, v] of fixed) if (v > seen) await Promise.all(['male', 'female'].map(f => c.delete(new URL(`audio/${f}/${id}.mp3`, location.href).href)));
+    localStorage.setItem(FIXED_KEY, String(newest));
+  }
   async function offlineState() {
     if (!('caches' in window)) return null;
     const c = await caches.open(AUDIO_CACHE);
+    await dropOldAudio(c);
     const have = new Set((await c.keys()).map(r => r.url));
     const urls = audioUrls();
     const missing = urls.filter(u => !have.has(u));
@@ -3715,10 +3766,11 @@
       let done = null;
       try { done = sessionStorage.getItem('learn-hebrew-updated-to'); } catch {}
       if (done === String(v) && !manual) return; // reloaded for it already: don't loop
-      try { sessionStorage.setItem('learn-hebrew-updated-to', String(v)); } catch {}
       say('Updating…');
       const reg = await navigator.serviceWorker?.getRegistration().catch(() => null);
       await reg?.update().catch(() => {});
+      if (inSession) return; // a lesson was started meanwhile: next time
+      try { sessionStorage.setItem('learn-hebrew-updated-to', String(v)); } catch {}
       location.reload();
     } catch { if (manual) say('Could not check: no connection?'); }
   }
