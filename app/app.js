@@ -1497,6 +1497,7 @@
     silence(); endPlayback?.(); soundSay++; // a list still playing stops here
     inSession = true;
     run = { stopped: false, paused: false, pausedMs: 0 };
+    ui.peek.textContent = ''; // nothing left over from the lesson before
     hideLyric(); reveal = false;
     // Unlock audio playback on phones while we're still inside the tap.
     const firstId = Object.values(AUDIO)[0];
