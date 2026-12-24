@@ -695,10 +695,11 @@
   // A phrase's note: spoken, and shown on screen while it is spoken (Thai examples filled in).
   async function note(segments, folder) {
     const f = folder || voiceFolder();
-    ui.feedback.textContent = segments.map(seg => seg.en || fillAs(seg.th, false, f === 'female')).join(' ');
+    ui.feedback.textContent = segments.map(seg => seg.en || fillAs(seg.th, false, f === 'female')).join(' ')
+      .replace(/\s+/g, ' ').replace(/ (?=[.,;:!?)])/g, '');
     ui.feedback.classList.add('note-text');
     try {
-      for (const seg of segments) seg.en ? await en(seg.en) : (await sayRaw(seg.th, f), await wait(500));
+      for (const seg of segments) seg.en ? (/\p{L}|\d/u.test(seg.en) && await en(seg.en.replace(/^[\s.,;:!?)]+/, ''))) : (await sayRaw(seg.th, f), await wait(500));
     } finally {
       ui.feedback.textContent = '';
       ui.feedback.classList.remove('note-text');
@@ -2926,6 +2927,8 @@
   async function pickChoice(options, layout = 'list') {
     ui.choices.textContent = '';
     ui.choices.className = 'choices ' + layout;
+    // two words side by side: keep each half the width, also when the wide Next button joins them
+    ui.choices.style.gridTemplateColumns = layout === 'words' && options.length === 2 ? '1fr 1fr' : '';
     ui.choices.hidden = false;
     $('replay').hidden = !currentText; // nothing to play again in a reading question
     let got = null;
