@@ -16,6 +16,8 @@ real. **This is a volunteer project:** it is free for every learner, and volunte
 You can help by:
 
 - **Recording phrases** on your phone, so learners hear a real voice instead of a computer.
+  Easiest on the [recording page](https://thebest1278.github.io/Hebrew-Learning-Pimsleur-style/record.html): steps in
+  [docs/RECORDING-GUIDE.md](docs/RECORDING-GUIDE.md).
   The lists to record are [docs/recording-male.md](docs/recording-male.md) (for a man) and
   [docs/recording-female.md](docs/recording-female.md) (for a woman).
 - **Checking phrases** for natural, everyday wording: [docs/REVIEW.md](docs/REVIEW.md) explains how.
@@ -123,6 +125,8 @@ app/app.js              player, scheduling, speech, sessions (from the Thai cour
 app/style.css
 audio/male, audio/female    computer voice recordings (tools/generate_audio.py)
 audio/native/...            volunteer recordings (tools/add_native.py)
+record.html             the page for recording phrases on a phone (app/recording-list.js)
+recordings/             upload recordings here; .github/workflows/add-recordings.yml adds them
 docs/recording-*.md     what volunteers record (tools/recording_list.js)
 worker/                 optional sync between devices (Cloudflare Worker), off until deployed
 ```
@@ -147,7 +151,10 @@ sh tools/bump.sh                    # new version, so installed apps update them
 
 ### Adding native recordings
 
-A volunteer records the phrases in their list and names each file after the phrase's file name
+The easy way: record on [record.html](record.html) and upload the .zip to `recordings/male` or
+`recordings/female` on GitHub; the **Add recordings** job does the rest
+([docs/RECORDING-GUIDE.md](docs/RECORDING-GUIDE.md)). By hand: a volunteer records the phrases in their
+list and names each file after the phrase's file name
 (`1a2b3c4d5e.m4a`). Put the files in a folder and run:
 
 ```sh
