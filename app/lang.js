@@ -56,6 +56,22 @@
       // Hila said atá (to a man) as at (to a woman); spelled with a final aleph, both voices say ata.
       'אַתָּה': 'אַתָא',
       'שֶׁאַתָּה': 'שֶׁאַתָא',
+      // The short e at the start came out as i (medabér as midabér); a silent aleph keeps it an e.
+      'מְדַבֵּר': 'מֵאֶדַבֵּר',
+      'מְדַבֶּרֶת': 'מֵאֶדַבֶּרֶת',
+      'מְקַוֶּה': 'מֵאֶקַוֶּה',
+      'מְקַוָּה': 'מֵאֶקַוָּה',
+      'מְסִיבָּה': 'מֵאֶסִיבָּה',
+      'מְשַׁעֲמֵם': 'מֵאֶשַׁעֲמֵם',
+      'נְרַנְּנָה': 'נֵאֶרַנֶנָה',
+      'וְנִשְׂמְחָה': 'וֵאֶנִשְׂמְחָה',
+      // A final tav got a vowel after it (asít as asíta, harakévet as harakevíta); a tet, the same sound, does not.
+      'עָשִׂית': 'עָשִׂיט',
+      'הָיִית': 'הָיִיט',
+      'רָאִית': 'רָאִיט',
+      'אָכַלְתְּ': 'אָכַלְט',
+      'אִחַרְתְּ': 'אִיחַרְט',
+      'הָרַכֶּבֶת': 'הָרַכֶּבֶט',
     },
     // The text to send to a voice: every word in say replaced by its spelling for the voice.
     spoken(text) {

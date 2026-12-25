@@ -38,6 +38,10 @@ correct one: שְׁלוֹמֵךְ → שְׁלוֹמֵאךְ, לָךְ → לָ�
 phrases with these words: do they sound right now? If you hear another word the voice says wrongly,
 tell us. A native recording of a phrase replaces the computer voice altogether.
 
+More words the voices misread, found by measuring every recording: a short *e* at the start said as *i* (medabér, mekavé,
+mesibá, nerannená), and a vowel added after a final *t* (asít, hayít, raʼít, harakévet). They get another spelling too: see
+`say` in [app/lang.js](../app/lang.js). Still worth a native ear: עוּרוּ (leans towards *oro*) and מַשֶּׁהוּ (rushed in the man's voice).
+
 ## Please check these first
 
 These are the phrases the author is least sure of:
