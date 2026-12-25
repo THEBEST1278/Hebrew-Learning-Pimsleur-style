@@ -33,7 +33,7 @@ Also worth a look:
 
 The computer voices added a vowel after a final ךְ in some "to a woman" forms (shloméch came out as
 shlomécha). For these seven words the app sends the voice another spelling, and the screen keeps the
-correct one: שְׁלוֹמֵךְ → שלומייך, לָךְ → לָח, אִתָּךְ → אִתָּח, אוֹתָךְ → אוֹתָח, שֶׁלָּךְ → שֶׁלָּח,
+correct one: שְׁלוֹמֵךְ → שְׁלוֹמֵאךְ, לָךְ → לָח, אִתָּךְ → אִתָּח, אוֹתָךְ → אוֹתָח, שֶׁלָּךְ → שֶׁלָּח,
 אֵלַיִךְ → אלייך, עָלַיִךְ → עלייך (the list is `say` in [app/lang.js](../app/lang.js)). Please listen to
 phrases with these words: do they sound right now? If you hear another word the voice says wrongly,
 tell us. A native recording of a phrase replaces the computer voice altogether.

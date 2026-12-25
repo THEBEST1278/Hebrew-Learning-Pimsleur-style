@@ -41,7 +41,8 @@
     // measuring the recordings (does the word end in a vowel, or in the hiss of ch?). After changing
     // this list: python tools/generate_audio.py --redo-say
     say: {
-      'שְׁלוֹמֵךְ': 'שלומייך',
+      // 'שלומייך' came out as shlomíyich, with a vowel too many; a silent aleph gives a plain shloméch.
+      'שְׁלוֹמֵךְ': 'שְׁלוֹמֵאךְ',
       'לָךְ': 'לָח',
       'אִתָּךְ': 'אִתָּח',
       'אוֹתָךְ': 'אוֹתָח',
