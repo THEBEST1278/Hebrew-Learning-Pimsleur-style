@@ -331,6 +331,7 @@
     const t = (!nativeOf(text, folder) && TIMING[AUDIO[text]]?.[folder === 'female' ? 'f' : 'm']) || [];
     const words = [];
     for (let i = 0; i + 3 < t.length; i += 4) words.push({ start: t[i], end: t[i + 1], at: t[i + 2], syl: t[i + 3], th: null, rom: [], en: [] });
+    if (words.length && !(words[words.length - 1].at > 0)) words[words.length - 1].at = text.length; // the last word always ends with the line
     const thEl = target.th, romEl = target.rom;
     thEl.textContent = ''; romEl.textContent = '';
     lyric = { words: [], cur: -2, raf: 0, prompt: stagePrompt, box: inStage ? null : target.box, glyph: inStage && glyphOn ? ui.glyphText.textContent : null, glyphEl: target.glyph || null };
@@ -3387,7 +3388,7 @@
     return got.map(t => t.w);
   }
   function checkTiles(kind, s, got) {
-    const want = s.tiles.map(t => t.w), same = (a, b) => a.join('\n') === b.join('\n'), ok = same(got, want);
+    const want = s.tiles.map(t => t.w), same = (a, b) => a.join('\n').toLowerCase() === b.join('\n').toLowerCase(), ok = same(got, want);
     ui.choices.querySelector('.tile-answer').classList.add(ok ? 'right' : 'wrong');
     tally(drillKey(kind, s), ok);
     return { ok, order: !ok && same([...got].sort(), [...want].sort()) };
