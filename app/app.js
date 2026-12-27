@@ -765,6 +765,19 @@
       .sort((a, b) => a[1].due - b[1].due)
       .map(([id]) => id);
   }
+  const SESSION_REVIEWS = 30; // a session takes the 30 most overdue; the rest wait for the next one
+  // Under the Start button: how many reviews are on their way, and why a session is shorter than the number due.
+  function comingUp(due, letters = false) {
+    const now = Date.now(), day2 = daysFromNow(2), day8 = daysFromNow(8);
+    let tomorrow = 0, week = 0;
+    for (const [id, s] of Object.entries(store.items)) {
+      const it = cardOf(id).it;
+      if (!it || !!it.letter !== letters || s.due <= now) continue;
+      if (s.due < day2) tomorrow++;
+      if (s.due < day8) week++;
+    }
+    return [due > SESSION_REVIEWS && `This session takes the ${SESSION_REVIEWS} that have waited longest.`, week && `Reviews coming up: ${tomorrow} by tomorrow night · ${week} within a week.`].filter(Boolean).join(' ');
+  }
   const unseen = () => ALL.filter(i => !store.items[i.id]);
   function commit(id, first, wasReview) {
     const prev = store.items[id] || { ease: 2.5, interval: 0, reps: 0, lapses: 0 };
@@ -1179,7 +1192,7 @@
   // Letters: due cards (both directions), then the next group's new letters.
   async function startLetters(mode = 'both') {
     if (!synth) return alert('This browser has no speech support. Try Chrome or Edge.');
-    const due = dueIds(true).slice(0, 30);
+    const due = dueIds(true).slice(0, SESSION_REVIEWS);
     const group = nextLetterGroup();
     const doReview = mode !== 'new' && due.length > 0;
     const doNew = mode !== 'review' && group != null;
@@ -1498,6 +1511,8 @@
     silence(); endPlayback?.(); soundSay++; // a list still playing stops here
     inSession = true;
     run = { stopped: false, paused: false, pausedMs: 0 };
+    $('sessionSummary')?.remove(); $('updateBanner')?.remove();
+    sessionStart = drill ? null : { t: Date.now(), done: cardsDone(), learned: learnedCount(letters), letters };
     ui.peek.textContent = ''; // nothing left over from the lesson before
     hideLyric(); reveal = false;
     // Unlock audio playback on phones while we're still inside the tap.
@@ -1519,7 +1534,7 @@
   // Words: due cards (both directions), then the next unit's new words.
   async function startWords(mode = 'both') {
     if (!synth) return alert('This browser has no speech support. Try Chrome or Edge.');
-    const due = dueIds().slice(0, 30);
+    const due = dueIds().slice(0, SESSION_REVIEWS);
     const unit = nextWordsUnit();
     const doReview = mode !== 'new' && due.length > 0;
     const doNew = mode !== 'review' && unit != null;
@@ -1576,6 +1591,7 @@
     hideLyric();
     delete document.body.dataset.level;
     save();
+    const pausedMs = run ? run.pausedMs + (run.paused ? Date.now() - run.pausedAt : 0) : 0;
     sess = null; run = null; currentText = null;
     synth.cancel();
     setBar('none');
@@ -1585,6 +1601,37 @@
     showGlyph(null);
     show('home');
     pushNow();
+    showSummary(pausedMs);
+  }
+
+  // After Words, Letters, Talk or Song: what the session did and what comes next. Drills show their own score.
+  let sessionStart = null;
+  const cardsDone = () => Object.values(store.log).reduce((a, b) => a + b, 0);
+  const learnedCount = letters => Object.keys(store.items).filter(id => !id.includes('~') && BY_ID[id] && !!BY_ID[id].letter === letters).length;
+  function showSummary(pausedMs) {
+    const st = sessionStart; sessionStart = null;
+    if (!st) return;
+    const done = cardsDone() - st.done, fresh = Math.max(0, learnedCount(st.letters) - st.learned);
+    if (done <= 0) return;
+    keepProgress();
+    const min = Math.max(1, Math.round((Date.now() - st.t - pausedMs) / 60000)), due = dueIds(st.letters).length, days = streak();
+    const next = $(st.letters ? 'lettersNext' : 'nextUp').textContent;
+    const box = h('div', 'summary card'), facts = h('div', 'stats'), ok = h('button', 'primary', 'OK');
+    box.id = 'sessionSummary';
+    box.setAttribute('role', 'status');
+    for (const [v, k] of [[min, min === 1 ? 'minute' : 'minutes'], [done, done === 1 ? 'card' : 'cards'], [fresh, fresh === 1 ? 'new' : 'new'], [days, days === 1 ? 'day streak' : 'day streak']]) {
+      const d = h('div'); d.append(h('b', null, String(v)), h('span', null, k)); facts.append(d);
+    }
+    box.append(h('h2', 'card-title', 'Session done'), facts, h('p', 'muted small', [due ? `Reviews due now: ${due}.` : 'No reviews due now.', next && `Next up: ${next}.`, comingUp(0, st.letters)].filter(Boolean).join(' ')), ok);
+    ok.onclick = () => box.remove();
+    document.querySelector('.view:not([hidden])')?.prepend(box);
+    window.scrollTo(0, 0);
+    ok.focus({ preventScroll: true });
+  }
+  // There is progress worth keeping now: ask the browser, once, not to clear this site's storage when space is short.
+  function keepProgress() {
+    try { if (localStorage.getItem('asked-to-keep')) return; localStorage.setItem('asked-to-keep', '1'); } catch { return; }
+    navigator.storage?.persisted?.().then(p => p || navigator.storage.persist()).catch(() => {});
   }
 
   function stopSession() { if (run) { run.stopped = true; silence(); try { recognizer?.abort(); } catch {} } }
@@ -1722,8 +1769,9 @@
     const nUnits = window.COURSE.units.length;
     // Words
     $('statLearned').textContent = Object.keys(store.items).filter(k => !k.includes('~') && BY_ID[k] && !BY_ID[k].letter).length;
-    const due = Math.min(dueIds().length, 30);
-    $('statDue').textContent = due;
+    const allDue = dueIds().length, due = Math.min(allDue, SESSION_REVIEWS);
+    $('statDue').textContent = allDue;
+    $('forecast').textContent = comingUp(allDue);
     $('statStreak').textContent = streak();
     const unit = nextWordsUnit();
     const fresh = unit != null ? ALL.filter(i => i.unit === unit && !store.items[i.id]).length : 0;
@@ -1745,10 +1793,11 @@
     $('startTalk').hidden = t == null;
     $('talkEstimate').textContent = t != null ? `About ${8 + DIALOGUES[unitKey(t)].lines.length * 2} min · no buttons needed, just listen and speak` : '';
     // Letters
-    const lDue = Math.min(dueIds(true).length, 30);
+    const lAllDue = dueIds(true).length, lDue = Math.min(lAllDue, SESSION_REVIEWS);
     const lGroup = nextLetterGroup();
     const lFresh = lGroup != null ? LETTERS_ALL.filter(i => i.group === lGroup && !store.items[i.id]).length : 0;
-    $('statLettersDue').textContent = lDue;
+    $('statLettersDue').textContent = lAllDue;
+    $('lettersForecast').textContent = comingUp(lAllDue, true);
     $('statLettersNew').textContent = lFresh;
     $('statLettersLearned').textContent = LETTERS_ALL.filter(i => store.items[i.id]).length;
     $('lettersNext').textContent = lGroup != null ? LETTER_GROUPS[lGroup].title : 'Every letter learned';
@@ -2612,11 +2661,20 @@
   $('knowLink').onclick = pressKnow;
   function pressNext() { if (run && !run.paused) { run.next = true; interrupt(); } }
   $('nextLink').onclick = pressNext;
-  $('replay').onclick = () => {
+  // The slow replay is there whenever Replay is, and the Pause link says what the ⏸ at the top says.
+  new MutationObserver(() => { $('replaySlow').hidden = $('replay').hidden; }).observe($('replay'), { attributes: true, attributeFilter: ['hidden'] });
+  $('pauseLink').onclick = togglePause;
+  new MutationObserver(() => { $('pauseLink').textContent = ui.pause.textContent === '▶' ? '▶ ' + 'Resume' : '⏸ ' + 'Pause'; }).observe(ui.pause, { childList: true });
+  // A button pressed with the mouse or a finger lets go of the focus, so Space pauses the lesson instead of
+  // pressing that button again. One reached with Tab keeps it.
+  document.addEventListener('click', e => { if (e.detail && !ui.session.hidden) e.target.closest('button')?.blur(); });
+  const replay = rate => {
     if (!currentText) return;
     silence();
-    const mine = replaying = speakThai(currentText, currentFolder).catch(() => {}).finally(() => { if (replaying === mine) replaying = null; });
+    const mine = replaying = speakThai(currentText, currentFolder, rate).catch(() => {}).finally(() => { if (replaying === mine) replaying = null; });
   };
+  $('replay').onclick = () => replay();
+  $('replaySlow').onclick = () => replay(slowRate());
   function setVoice(v) {
     S.voice = v; save();
     const label = VOICE_NAMES[v];
@@ -2645,7 +2703,7 @@
     else if (e.key.toLowerCase() === 'k') pressKnow();
     else if (e.key.toLowerCase() === 'v') $('voiceBtn').click();
     else if (e.key.toLowerCase() === 'a') $('autoBtn').click();
-    else if (!ui.grades.hidden && e.key.toLowerCase() === 'r') $('replay').click();
+    else if (e.key.toLowerCase() === 'r' && !$('replay').hidden) $(e.shiftKey ? 'replaySlow' : 'replay').click();
   });
 
   // ---------- tones in the spelling (app/tones.js) ----------
@@ -3235,6 +3293,150 @@
     });
   }
 
+  // Listen › Build the sentence, Fill in the blank, Write what you hear: the New sentences again, but made by
+  // the learner instead of understood. (The idea is from Learn Thai by Ear, by NewhopeLaw.) Scores are kept as
+  // "D:b:…", "D:c:…" and "D:d:…".
+  // A sentence is cut at its spaces; where a language writes without them (or, in Vietnamese, writes a word in
+  // several pieces), where the voice goes from one word to the next (app/audio-timing.js).
+  const WORD_EDGE = /^[^\p{L}\p{M}\p{N}'’ʼ]+|[^\p{L}\p{M}\p{N}'’ʼ]+$/gu;
+  const lower = w => w.toLocaleLowerCase(LANG.code);
+  function wordsIn(text) {
+    const cut = [], t = /^(ja|zh|yue|th|vi)/.test(LANG.code) && TIMING[AUDIO[text]]?.m;
+    if (t?.length) for (let i = 0, from = 0; i + 3 < t.length; i += 4) { const to = i + 7 < t.length ? t[i + 2] : text.length; cut.push([from, text.slice(from, to)]); from = to; }
+    else for (const m of text.matchAll(/[^\s\u200b]+/g)) cut.push([m.index, m[0]]);
+    return cut.map(([at, w]) => { const s = w.replace(WORD_EDGE, ''); return { w: s, at: at + w.indexOf(s) }; }).filter(x => /[\p{L}\p{N}]/u.test(x.w));
+  }
+  // Words written small in the middle of a sentence: the same word at the start of one is shown small too, so
+  // that a capital letter doesn't give the first word away.
+  let smallWords = null;
+  function isSmall(w) {
+    if (!smallWords) {
+      smallWords = new Set();
+      const add = th => wordsIn(fillAs(th, false, false)).forEach((x, k) => { if (k && x.w === lower(x.w)) smallWords.add(x.w); });
+      for (const set of SENTENCE_SETS) for (const [th] of set.items) add(th);
+      for (const it of ALL) if (!it.letter) add(it.th);
+    }
+    return smallWords.has(lower(w));
+  }
+  // The words of a sentence as tiles: how each is written and read, and the name of its own recording.
+  function tilesOf(th, rom) {
+    const words = wordsIn(th), roms = (rom || '').split(/\s+/).map(w => w.replace(WORD_EDGE, '')).filter(Boolean), fit = roms.length === words.length;
+    return words.map((x, k) => {
+      const w = !k && isSmall(x.w) ? lower(x.w) : x.w;
+      return { ...x, w, len: x.w.length, rom: fit ? roms[k] : '', key: LANG.wordKey ? LANG.wordKey(th, x.at, x.at + x.w.length) : x.w.replace(LANG.notLetters, '') };
+    });
+  }
+  function prepSentence(s) {
+    const folder = Math.random() < 0.5 ? 'male' : 'female', f = folder === 'female';
+    const th = fillAs(s.th, false, f), rom = fillAs(s.rom, true, f), tiles = tilesOf(th, rom), seen = new Set(tiles.map(t => lower(t.w)));
+    // Words of the other sentences in the set, as tiles that don't belong.
+    const strays = shuffle(s.set.items.flatMap(([t, r]) => tilesOf(fillAs(t, false, f), fillAs(r, true, f))))
+      .filter(t => !seen.has(lower(t.w)) && seen.add(lower(t.w)));
+    return { ...s, raw: s.th, th, rom, folder, tiles, strays };
+  }
+  const drillKey = (kind, s) => `${kind}:${AUDIO[fillAs(s.raw || s.th, false, false)]}`;
+  // Up to n sentences that fit the drill: untried first, then the ones missed, then the ones done longest ago.
+  function sentenceTrials(kind, n, fits) {
+    const rank = s => { const p = store.items['D:' + drillKey(kind, s)]; return !p ? 0 : p.lapses * 2 > p.reps ? 1 : 2 + (p.updated || 0) / 1e13; };
+    return shuffle(shuffle(openSentences().map(prepSentence).filter(fits)).sort((a, b) => rank(a) - rank(b)).slice(0, n));
+  }
+  const tileFits = s => s.tiles.length >= 2 && s.tiles.length <= 9;
+  // The pronunciation guide goes under a word in another script, or everywhere when the learner has it on.
+  const wordFace = t => [h('span', 'tile-w', t.w, LANG.code), ...(t.rom && (S.peek || !/\p{Script=Latin}/u.test(t.w)) ? [h('span', 'rom', t.rom)] : [])];
+  function sayTile(t, folder) {
+    silence(); endPlayback?.();
+    playRecorded(t.key, folder, undefined, false).then(ok => ok || rawSpeak(t.w, 'th', S.thaiRate)).catch(() => {});
+  }
+  // Word tiles: tap one to add it to the answer, tap it there to take it back, then Check. Keys: 1 to 9 pick,
+  // Backspace takes the last one back, Enter checks.
+  async function arrangeTiles(tiles, folder) {
+    const answer = h('div', 'tile-answer'), bank = h('div', 'tile-bank'), check = h('button', 'primary wide-btn', 'Check');
+    const got = [];
+    let done = false;
+    const face = (t, onclick) => { const b = h('button', 'tile'); b.append(...wordFace(t)); b.onclick = onclick; return b; };
+    const draw = () => {
+      answer.textContent = '';
+      got.forEach((t, k) => answer.append(face(t, () => { if (done) return; got.splice(k, 1); t.el.disabled = false; draw(); })));
+      if (!got.length) answer.append(h('span', 'muted small', 'Tap the words in order'));
+      check.disabled = !got.length;
+    };
+    tiles = tiles.map(t => ({ ...t }));
+    for (const t of tiles) bank.append(t.el = face(t, () => { if (done) return; got.push(t); t.el.disabled = true; if (folder) sayTile(t, folder); draw(); }));
+    answer.dir = bank.dir = LANG.dir || 'ltr';
+    check.onclick = () => { done = true; };
+    ui.choices.textContent = '';
+    ui.choices.className = 'choices tiles';
+    ui.choices.style.gridTemplateColumns = '';
+    ui.choices.append(answer, bank, check);
+    ui.choices.hidden = false;
+    $('replay').hidden = !currentText;
+    choiceBtns = tiles.map(t => t.el);
+    draw();
+    const keys = e => {
+      if (e.ctrlKey || e.metaKey || e.altKey || run?.paused || e.target.closest('input,select,textarea')) return;
+      if (e.key === 'Backspace' && got.length) { e.preventDefault(); got.pop().el.disabled = false; draw(); }
+      else if (e.key === 'Enter' && got.length && !e.target.closest('button')) { e.preventDefault(); done = true; }
+    };
+    document.addEventListener('keydown', keys);
+    try { for (;;) { checkpoint(); if (done) break; await tick(50); } }
+    finally { document.removeEventListener('keydown', keys); choiceBtns = []; }
+    bank.remove(); check.remove();
+    answer.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    return got.map(t => t.w);
+  }
+  function checkTiles(kind, s, got) {
+    const want = s.tiles.map(t => t.w), same = (a, b) => a.join('\n') === b.join('\n'), ok = same(got, want);
+    ui.choices.querySelector('.tile-answer').classList.add(ok ? 'right' : 'wrong');
+    tally(drillKey(kind, s), ok);
+    return { ok, order: !ok && same([...got].sort(), [...want].sort()) };
+  }
+  // The answer: the whole sentence, shown and said, to repeat.
+  async function showSentence(s, res) {
+    const mean = s.en;
+    verdict(res.ok, res.ok ? 'Right' : res.order ? 'The right words. The recording puts them in this order' : 'Not quite. This is how it goes');
+    stage('listen', 'Listen', mean, s.rom);
+    ui.readText.hidden = S.follow; // with the follow-along text on, that shows it as it is said
+    if (!S.follow) { ui.readText.textContent = s.th; ui.peek.textContent = s.rom; }
+    await sayRaw(s.raw, s.folder);
+    stage('speak', 'Repeat', mean, s.rom);
+    if (!S.follow) ui.peek.textContent = s.rom;
+  }
+  function sentenceDrill(title, trials, question) {
+    if (trials.length < 2) return alert('These sentences open up as you finish units in Words. Learn the first unit, then come back.');
+    return runDrill(title, async () => {
+      const right = await drillRound(trials, question, showSentence);
+      await drillEnd(right, trials.length, right === trials.length ? 'All of them. Well done.' : 'What you missed will come up again.');
+    });
+  }
+  const startBuild = () => sentenceDrill('Build the sentence', sentenceTrials('b', 8, tileFits), async s => {
+    currentText = null; // nothing to play again: that would give the answer away
+    stage('speak', 'Say it first', s.en);
+    return checkTiles('b', s, await arrangeTiles(shuffle([...s.tiles, ...s.strays.slice(0, 2)]), s.folder));
+  });
+  const startDictation = () => sentenceDrill('Write what you hear', sentenceTrials('d', 8, tileFits), async s => {
+    stage('listen', 'Listen', '');
+    ask('Write what you hear');
+    await sayRaw(s.raw, s.folder);
+    stage('speak', 'Tap to hear again');
+    return checkTiles('d', s, await arrangeTiles(shuffle([...s.tiles, ...s.strays.slice(0, 3)])));
+  });
+  const startCloze = () => sentenceDrill('Fill in the blank', sentenceTrials('c', 10, s => s.tiles.length >= 2 && s.strays.length >= 3), async s => {
+    // Leave out a longer word when there is one, and not the first: the short ones are mostly little helpers.
+    const spots = s.tiles.map((t, k) => k), later = spots.filter(k => k), long = later.filter(k => s.tiles[k].w.length > 2);
+    const word = s.tiles[rand(long.length ? long : later)];
+    currentText = null;
+    stage('speak', 'What fits?', s.en);
+    ui.readText.textContent = '';
+    ui.readText.append(s.th.slice(0, word.at), h('span', 'blank', '____'), s.th.slice(word.at + word.len));
+    ui.readText.hidden = false;
+    if (S.peek && word.rom) ui.peek.textContent = s.tiles.map(t => (t === word ? '____' : t.rom)).join(' ');
+    const options = shuffle([word, ...s.strays.slice(0, 3)]);
+    const got = await pickChoice(options.map(wordFace), 'words cloze'), ok = options[got] === word;
+    markChoices(options.indexOf(word), got);
+    tally(drillKey('c', s), ok);
+    return { ok };
+  });
+
   // Letters › Read: a phrase already known by ear, in Thai script; read it, then pick its meaning.
   const readId = id => 'T:' + id;
   const canRead = it => !it.letter && /[\u05D0-\u05EA]/.test(thOf(it)) && thOf(it).replace(LANG.notLetters, '').length > 1;
@@ -3625,6 +3827,10 @@
     $('sentenceStats').textContent = open.length
       ? `${open.length} of ${all} sentences open from the units you have learned · ${heard.length} heard` + (heard.length ? `, ${got} understood first time` : '')
       : 'Sentences open up unit by unit as you learn the words. Finish a unit in Words to start.';
+    for (const [kind, id] of [['b', 'sentenceBuildStats'], ['c', 'clozeStats'], ['d', 'dictationStats']]) {
+      const t = Object.keys(store.items).filter(k => k.startsWith(`D:${kind}:`)).map(k => store.items[k]).reduce((a, p) => ({ n: a.n + p.reps, ok: a.ok + p.reps - p.lapses }), { n: 0, ok: 0 });
+      $(id).textContent = !open.length ? 'Opens when you finish a unit in Words.' : t.n ? `${t.ok} of ${t.n} right so far` : 'Not tried yet';
+    }
     const rt = Object.keys(store.items).filter(k => k.startsWith('D:rt:')).map(k => store.items[k]).reduce((a, p) => ({ n: a.n + p.reps, ok: a.ok + p.reps - p.lapses }), { n: 0, ok: 0 });
     $('readToneStats').textContent = rt.n ? `${rt.ok} of ${rt.n} right so far · 15 words a round` : '15 words a round · the app checks your answer';
     const due = readDue().length, fresh = readFresh().length, going = ALL.filter(it => store.items[readId(it.id)]).length;
@@ -3640,6 +3846,9 @@
   $('startEarGender').onclick = startEarGender;
   $('startEarSound').onclick = startEarSound;
   $('startSentences').onclick = startSentences;
+  $('startSentenceBuild').onclick = startBuild;
+  $('startCloze').onclick = startCloze;
+  $('startDictation').onclick = startDictation;
   $('startSounds').onclick = () => startSounds();
   $('startReadTone').onclick = startReadTone;
   $('startRead').onclick = startRead;
@@ -3759,8 +3968,9 @@
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
   // Updates: ask the server which version is newest. If it is newer than this copy (a saved offline copy
-  // can get stuck on a slow connection), reload onto it once, never in the middle of a lesson.
-  async function checkForUpdate(manual) {
+  // can get stuck on a slow connection), reload onto it once: at once when the app has just opened
+  // or the learner asked, otherwise when they tap the banner. Never in the middle of a lesson.
+  async function checkForUpdate(manual, launch = false) {
     const say = t => { const el = $('updateStatus'); if (el) el.textContent = t; };
     if (inSession) return;
     try {
@@ -3770,6 +3980,7 @@
       let done = null;
       try { done = sessionStorage.getItem('learn-hebrew-updated-to'); } catch {}
       if (done === String(v) && !manual) return; // reloaded for it already: don't loop
+      if (!manual && !launch) { updateBanner(v); return; }
       say('Updating…');
       const reg = await navigator.serviceWorker?.getRegistration().catch(() => null);
       await reg?.update().catch(() => {});
@@ -3778,7 +3989,19 @@
       location.reload();
     } catch { if (manual) say('Could not check: no connection?'); }
   }
-  checkForUpdate();
+  // A newer version while the app is open: offered, not forced.
+  let updateLater = 0;
+  function updateBanner(v) {
+    if ($('updateBanner') || updateLater === v) return;
+    const bar = h('div', 'update-banner'), go = h('button', 'primary', 'Update now'), later = h('button', 'link', 'Later');
+    bar.id = 'updateBanner';
+    bar.setAttribute('role', 'status');
+    go.onclick = () => { bar.remove(); checkForUpdate(true); };
+    later.onclick = () => { updateLater = v; bar.remove(); };
+    bar.append(h('span', null, 'A new version is ready.'), go, later);
+    document.body.append(bar);
+  }
+  checkForUpdate(false, true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
   if ($('checkUpdate')) {
     $('appVersion').textContent = `Version ${APP_V}`;
