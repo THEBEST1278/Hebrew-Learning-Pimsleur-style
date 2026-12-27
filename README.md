@@ -120,6 +120,7 @@ app/lexicon.js          the meaning of each word, for the word card (tools/check
 app/etymology.js        where words come from, and the roots with their families of words
 app/tones.js            the sound pairs for Listen › Tricky sounds (Hebrew has no tones)
 app/drills.js           sentences for Listen: New sentences, Build, Fill in the blank, Write what you hear
+app/texts.js            short texts to read, with questions (Letters › Read)
 app/native-audio.js     which phrases have native recordings (written by tools/add_native.py)
 app/app.js              player, scheduling, speech, sessions (from the Thai course)
 app/style.css

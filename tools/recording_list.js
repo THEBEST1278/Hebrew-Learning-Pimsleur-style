@@ -12,6 +12,7 @@ const LANG = require('../app/lang.js');
 require('../app/course.js');
 require('../app/dialogues.js');
 require('../app/letters.js');
+require('../app/texts.js');
 
 const ROOT = path.join(__dirname, '..');
 // The same id as tools/generate_audio.py: the first 10 hex characters of the sha1 of the text.
@@ -54,6 +55,10 @@ function list(female) {
     if (it.example) add(rows, it.example.th, it.example.rom, `example for ${it.th}: ${it.example.en}`, false);
   }
   sections.push({ title: 'The alphabet', rows });
+  // Short texts: some are always read by a woman or by a man.
+  const lines = [];
+  for (const x of window.TEXTS || []) if (!x.voice || (x.voice === 'female') === female) for (const [th, rom, en] of x.lines) for (const lf of [false, true]) add(lines, th, rom, `${x.title}: ${en}`, lf);
+  sections.push({ title: 'Short texts', rows: lines });
   return sections;
 }
 

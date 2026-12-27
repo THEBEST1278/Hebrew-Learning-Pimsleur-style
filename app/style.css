@@ -679,3 +679,24 @@ p > span[lang="he"] { white-space: nowrap; }
 .summary button { width: 100%; }
 .update-banner { position: fixed; z-index: 20; left: 0; right: 0; bottom: calc(76px + env(safe-area-inset-bottom)); margin-inline: auto; width: min(528px, calc(100% - 32px)); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 6px 24px rgba(0, 0, 0, .2); }
 .update-banner span { flex: 1 1 160px; }
+
+/* Letters › Read › Short texts */
+.stage.reading #orb, .stage.reading .label { display: none; }
+.stage.reading .reveal { width: 100%; }
+.text-box { text-align: start; padding: 8px 6px; border: 1px solid var(--border); border-radius: 14px; margin-top: 8px; }
+.text-line { display: flex; align-items: flex-start; gap: 8px; padding: 3px 6px; border-radius: 10px; }
+.text-line.now { background: var(--accent-soft); }
+.text-play { flex: none; width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 50%; font-size: .75rem; }
+.text-body { flex: 1; min-width: 0; }
+.text-th { font-size: 1.3rem; line-height: 1.6; overflow-wrap: anywhere; }
+.text-rom { font-size: .88rem; color: var(--muted); overflow-wrap: anywhere; }
+.text-en { font-size: .92rem; }
+.text-box .todo { opacity: 1; }
+.text-box .text-line.now .todo { opacity: .55; }
+.text-box .now { box-shadow: none; }
+.text-box.full .text-line { padding: 7px 6px; }
+.text-question { font-weight: 600; font-size: 1.08rem; margin: 14px 0 2px !important; text-align: start; }
+.text-option { font-size: 1.2rem; }
+/* The row of pages scrolls on its own when it is wider than a small phone. */
+.seg { overflow-x: auto; scrollbar-width: none; }
+.seg::-webkit-scrollbar { display: none; }

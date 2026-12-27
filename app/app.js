@@ -546,7 +546,7 @@
     // A piece of a split word stands for the whole word.
     const ws = w0.group ? w0.group.ws : [w0];
     const w = w0.group ? { word: w0.group.word, rom: ws.flatMap(x => x.rom), en: ws.flatMap(x => x.en || []) } : w0;
-    if (run && !run.paused) togglePause();
+    if (run && !run.paused && !reading) togglePause();
     silence();
     endPlayback?.();
     const mine = ++wordRun;
@@ -1839,6 +1839,8 @@
     const learnedUnits = UNITS.filter(u => unitLearned(u.key)).length;
     if (learnedUnits >= 1 && nextLetterGroup() != null || dueIds(true).length) steps.push({ optional: true, what: 'Letters', why: 'Five minutes to learn to read.', go: ['Go', () => show('letters', 'learn')] });
     if (openSentences().length >= 4) steps.push({ optional: true, what: 'Listen', why: 'Quick practice the app marks for you.', go: ['Go', () => show('ear')] });
+    const toRead = nextText();
+    if (toRead) steps.push({ optional: true, what: `Read: ${toRead.title}`, why: 'A short text with words you know.', go: ['Go', () => show('letters', 'read')] });
     const first = steps.findIndex(x => !x.done && !x.later);
     steps.forEach((x, k) => {
       const li = h('li', x.done ? 'done' : k === first ? 'now' : '');
@@ -3437,6 +3439,109 @@
     return { ok };
   });
 
+  // Letters › Read › Short texts (app/texts.js): signs, a message or a story to read, then questions the
+  // app checks. Nothing is locked; each one says which unit has its words. Scores are items named
+  // "D:x:<text>:<question>".
+  const TEXTS = window.TEXTS || [];
+  let reading = false; // a text is on screen: tapping a word does not pause anything
+  const textFolder = t => t.voice || (S.gender === 'female' ? 'female' : 'male');
+  const textLine = (t, s, rom) => fillAs(s, rom, textFolder(t) === 'female', S.gender === 'female'); // written to the learner
+  for (const f of [false, true]) for (const lf of [false, true]) for (const t of TEXTS) for (const [th, rom] of t.lines) addLine(fillAs(th, false, f, lf), fillAs(rom, true, f, lf));
+  const textKey = (t, k) => `x:${t.key}:${k}`;
+  const textDone = t => t.questions.every((q, k) => tallyOf(textKey(t, k)).ok > 0);
+  const nextText = () => TEXTS.find(t => !textDone(t) && unitLearned(t.after)) || null;
+  // The text, line by line: ▶ plays a line, a tapped word says what it means. `full` adds the guide and the meaning.
+  function textBox(t, full) {
+    const folder = textFolder(t), box = h('div', 'text-box follow' + (full ? ' full' : ''));
+    const lines = t.lines.map(([raw, rawRom, en]) => {
+      const text = textLine(t, raw, false), row = h('div', 'text-line'), body = h('div', 'text-body');
+      const b = h('button', 'text-play', '▶');
+      b.setAttribute('aria-label', `Play: ${text}`);
+      const th = h('div', 'text-th', text, 'th'), rom = h('div', 'text-rom', textLine(t, rawRom, true)), mean = h('div', 'text-en', en);
+      body.append(th);
+      if (full) body.append(rom, mean);
+      const target = { box: null, th, rom, en: full ? mean : undefined };
+      const play = async () => {
+        silence(); endPlayback?.();
+        const mine = ++wordRun;
+        box.querySelectorAll('.text-line.now').forEach(x => x.classList.remove('now'));
+        row.classList.add('now');
+        try { await speakThai(text, folder, undefined, target); } finally { if (mine === wordRun) row.classList.remove('now'); }
+        return mine === wordRun;
+      };
+      b.onclick = () => play().catch(() => {});
+      row.append(b, body);
+      box.append(row);
+      row.prepare = () => { showLyric(text, folder, target); hideLyric(); }; // makes the words tappable from the start
+      return play;
+    });
+    for (const row of box.children) row.prepare();
+    if (full) {
+      const all = h('button', 'link play-all', '▶ Hear all of it');
+      all.onclick = async () => { for (const line of lines) if (!all.isConnected || !(await line().catch(() => false))) return; };
+      box.append(all);
+    }
+    return box;
+  }
+  function startText(t) {
+    return runDrill(t.title, async () => {
+      ui.stageBox.classList.add('reading');
+      reading = true;
+      try {
+        const show = (full, question) => {
+          ui.reveal.textContent = '';
+          ui.reveal.append(textBox(t, full));
+          if (question) ui.reveal.append(h('p', 'text-question', question));
+          ui.reveal.hidden = false;
+        };
+        const right = await drillRound(t.questions.map((q, k) => ({ q, k })), async ({ q, k }) => {
+          currentText = null;
+          stage('speak', 'Read', '');
+          ask('Read it, then answer. Tap a word to see what it means.');
+          show(false, q[0]);
+          const options = shuffle(q.slice(1));
+          // A number stands for that line of the text, in the language itself.
+          const got = await pickChoice(options.map(o => typeof o === 'number' ? h('span', 'text-option', textLine(t, t.lines[o][0], false), 'th') : o), 'list');
+          const ok = options[got] === q[1];
+          markChoices(options.indexOf(q[1]), got);
+          tally(textKey(t, k), ok);
+          return { ok };
+        }, async (_, res) => verdict(res.ok, res.ok ? 'Right' : 'Not quite. Look for it in the text'));
+        await step(async () => {
+          clearDrill();
+          silence(); hideWordCard();
+          ui.bar.style.width = '100%';
+          ui.count.textContent = '';
+          stage('listen', 'Done', '');
+          ask(`${right} of ${t.questions.length} right. Here it is with its meaning.`);
+          show(true);
+          await waitNext('Done');
+        });
+      } finally { reading = false; ui.stageBox.classList.remove('reading'); }
+    });
+  }
+  function renderTexts() {
+    const box = $('textList');
+    $('textsBox').hidden = !TEXTS.length;
+    box.textContent = '';
+    const next = nextText();
+    for (const level of ['A1', 'A2']) {
+      const texts = TEXTS.filter(t => t.level === level);
+      if (!texts.length) continue;
+      box.append(h('p', 'level-head', LEVEL_NAMES[level]));
+      for (const t of texts) {
+        const done = textDone(t), row = h('div', `lesson-row level-${level}` + (done ? ' done' : '')), text = h('div', 'lesson-text');
+        const unit = UNITS[unitIndex(t.after)];
+        text.append(h('b', null, (done ? '✓ ' : '') + t.title), h('span', 'muted small', t.kind + (done || !unit || unitLearned(t.after) ? '' : ` · after ${unit.title.replace(/^Unit \d+ · /, '')}`)));
+        const b = h('button', 'study-next' + (t === next ? ' on' : ''), done ? 'Read again' : 'Read');
+        b.setAttribute('aria-label', `${b.textContent}: ${t.title}`);
+        b.onclick = () => startText(t);
+        row.append(text, b);
+        box.append(row);
+      }
+    }
+  }
+
   // Letters › Read: a phrase already known by ear, in Thai script; read it, then pick its meaning.
   const readId = id => 'T:' + id;
   const canRead = it => !it.letter && /[\u05D0-\u05EA]/.test(thOf(it)) && thOf(it).replace(LANG.notLetters, '').length > 1;
@@ -3803,6 +3908,7 @@
     return c;
   }
   function renderDrills() {
+    renderTexts();
     renderTones();
     renderSounds();
     renderRoots();

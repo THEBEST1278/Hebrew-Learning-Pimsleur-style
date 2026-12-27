@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Learn Hebrew by Ear</title>
   <meta name="description" content="Free audio-first modern Hebrew course: listen, recall out loud, and review with spaced repetition. No reading required.">
-  <link rel="stylesheet" href="app/style.css?v=25">
+  <link rel="stylesheet" href="app/style.css?v=26">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#1f4fa3">
   <link rel="icon" type="image/png" href="app/icons/icon-192.png">
@@ -232,6 +232,11 @@
         <button id="startRead" class="primary start">▶&nbsp; Start</button>
         <p id="readEstimate" class="muted small center"></p>
         <p class="muted small">You see a phrase you have already learned by ear, in Hebrew letters only. Read it aloud, then pick what it means: the app checks your answer, plays the phrase and lights it up word by word. The shortest phrases come first. At first the vowel points are there to help; once you have read a phrase right for a week, it comes back without them, the way Hebrew is printed. A miss comes back tomorrow.</p>
+        <div id="textsBox" class="card" hidden>
+          <h2 class="card-title">Short texts</h2>
+          <p class="small">Signs, messages and a story made of words from the course. Read one, then answer three questions; at the end you see it with its meaning and can hear all of it.</p>
+          <div id="textList"></div>
+        </div>
       </div>
       <div class="pane" data-pane="progress" role="tabpanel" hidden>
         <div class="card">
@@ -520,19 +525,20 @@
     <div id="wordCardBody"></div>
   </div>
 
-  <script src="app/lang.js?v=25"></script>
-  <script src="app/course.js?v=25"></script>
-  <script src="app/dialogues.js?v=25"></script>
-  <script src="app/songs.js?v=25"></script>
-  <script src="app/letters.js?v=25"></script>
-  <script src="app/audio-manifest.js?v=25"></script>
-  <script src="app/audio-timing.js?v=25"></script>
-  <script src="app/audio-fixed.js?v=25"></script>
-  <script src="app/native-audio.js?v=25"></script>
-  <script src="app/etymology.js?v=25"></script>
-  <script src="app/lexicon.js?v=25"></script>
-  <script src="app/tones.js?v=25"></script>
-  <script src="app/drills.js?v=25"></script>
-  <script src="app/app.js?v=25"></script>
+  <script src="app/lang.js?v=26"></script>
+  <script src="app/course.js?v=26"></script>
+  <script src="app/dialogues.js?v=26"></script>
+  <script src="app/songs.js?v=26"></script>
+  <script src="app/letters.js?v=26"></script>
+  <script src="app/audio-manifest.js?v=26"></script>
+  <script src="app/audio-timing.js?v=26"></script>
+  <script src="app/audio-fixed.js?v=26"></script>
+  <script src="app/native-audio.js?v=26"></script>
+  <script src="app/etymology.js?v=26"></script>
+  <script src="app/lexicon.js?v=26"></script>
+  <script src="app/tones.js?v=26"></script>
+  <script src="app/drills.js?v=26"></script>
+  <script src="app/texts.js?v=26"></script>
+  <script src="app/app.js?v=26"></script>
 </body>
 </html>

@@ -13,6 +13,7 @@ require('../app/dialogues.js');
 require('../app/songs.js'); // adds each song's words as a unit
 require('../app/lexicon.js');
 require('../app/drills.js');
+require('../app/texts.js');
 require('../app/etymology.js');
 
 const errors = [], warnings = [];
@@ -81,6 +82,18 @@ for (const song of window.SONGS || []) {
     if (!l.en) err(where, 'no English');
     checkPair(where, l.th, l.rom, [[false, false]]);
     for (const [en, he] of l.gloss || []) for (const w of [].concat(he)) if (!l.th.includes(w)) err(where, `gloss word ${w} (${en}) is not in the line`);
+  });
+}
+// Short texts to read (texts.js): the lines like any phrase, and questions with one right answer first.
+for (const t of window.TEXTS || []) {
+  if (!unitKeys.has(t.after)) err(`text ${t.key}`, `no unit with the key ${t.after}`);
+  t.lines.forEach(([th, rom, en], i) => {
+    if (!en) err(`text ${t.key} line ${i + 1}`, 'no meaning');
+    checkPair(`text ${t.key} line ${i + 1}`, th, rom, ALL4);
+  });
+  t.questions.forEach((q, i) => {
+    if (q.length < 3 || new Set(q).size !== q.length) err(`text ${t.key} question ${i + 1}`, 'needs a right answer and different wrong ones');
+    for (const o of q.slice(1)) if (typeof o === 'number' && !t.lines[o]) err(`text ${t.key} question ${i + 1}`, `no line ${o}`);
   });
 }
 // New sentences (drills.js): the same checks as phrases, and not a copy of a taught phrase.

@@ -1,6 +1,6 @@
 # Phrases to record: female voice
 
-For a woman: these are the forms a woman says. 0 of 893 recorded so far.
+For a woman: these are the forms a woman says. 0 of 935 recorded so far.
 
 How to record: a quiet room, phone about a hand's width from your mouth, normal everyday speed. Say each phrase once, the way you would in real life. Leave about half a second of silence before and after.
 
@@ -1093,3 +1093,50 @@ Save each recording with the **file name** shown (for example `1a2b3c4d5e.m4a`; 
 | `c909bd874e` | חֲטַף סֶגּוֹל | chatáf segól | name of ◌ֱ (vowel) |  |
 | `fc8c366932` | חֲטַף קָמָץ | chatáf kamátz | name of ◌ֳ (vowel) |  |
 | `3607ebed62` | צָהֳרַיִם | tzohoráyim | example for ◌ֳ: noon |  |
+
+## Short texts
+
+| File name | Hebrew | Romanization | Meaning | Recorded |
+|---|---|---|---|---|
+| `82bc24b9ce` | פָּתוּחַ | patúach | Signs in town: Open |  |
+| `f9c826df42` | סָגוּר הַיּוֹם | sagúr hayóm | Signs in town: Closed today |  |
+| `e32c9642bf` | יְצִיאָה | yetziá | Signs in town: Exit |  |
+| `cd705c76d0` | שֵׁירוּתִים | sherutím | Signs in town: Toilet |  |
+| `570f35c84b` | בֵּית מִרְקַחַת | béit mirkáchat | Signs in town: Pharmacy |  |
+| `52056747d7` | שָׁלוֹם! קוֹרְאִים לִי נוֹעָה. | shalóm! korím li nóa. | Noa introduces herself: Hello! My name is Noa. |  |
+| `8716820143` | אֲנִי גָּרָה בְּחֵיפָה. | aní gára becháifa. | Noa introduces herself: I live in Haifa. |  |
+| `be42c3541b` | אֲנִי בַּת שְׁלוֹשִׁים, וַאֲנִי מוֹרָה. | aní bat shloshím, vaaní morá. | Noa introduces herself: I'm thirty, and I'm a teacher. |  |
+| `4a214e99a3` | אֲנִי נְשׂוּאָה, וְיֵשׁ לִי שְׁנֵי יְלָדִים. | aní nesuá, veyésh li shnéi yeladím. | Noa introduces herself: I'm married and I have two children. |  |
+| `9c7398438e` | אֲנִי אוֹהֶבֶת מוּזִיקָה. | aní ohévet múzika. | Noa introduces herself: I like music. |  |
+| `6d6ac4fe72` | לֵךְ לַשּׁוּק, בְּבַקָּשָׁה. | lech lashúk, bevakashá. | A shopping list: Please go to the market. |  |
+| `13f6668518` | לְכִי לַשּׁוּק, בְּבַקָּשָׁה. | lechí lashúk, bevakashá. | A shopping list: Please go to the market. |  |
+| `1a19e47bec` | אֲנַחְנוּ צְרִיכִים לֶחֶם, חָלָב וּבֵיצִים. | anáchnu tzrichím léchem, chaláv ubeytzím. | A shopping list: We need bread, milk and eggs. |  |
+| `96f6a58a19` | וְקִילוֹ עַגְבָנִיּוֹת. | vekílo agvaniyót. | A shopping list: And a kilo of tomatoes. |  |
+| `c7dd0e5bde` | אַל תִּקְנֶה דָּג: זֶה יָקָר מִדַּי. | al tikné dag: ze yakár midáy. | A shopping list: Don't buy fish: it's too expensive. |  |
+| `3da5b46230` | אַל תִּקְנִי דָּג: זֶה יָקָר מִדַּי. | al tikní dag: ze yakár midáy. | A shopping list: Don't buy fish: it's too expensive. |  |
+| `777548a506` | תּוֹדָה! נִתְרָאֶה הָעֶרֶב. | todá! nitraé haérev. | A shopping list: Thank you! See you this evening. |  |
+| `f45ddc42d2` | שָׁלוֹם! אֲנִי עַכְשָׁיו בְּאֵילַת. | shalóm! aní achsháv beeilát. | A message from Eilat: Hi! I'm in Eilat now. |  |
+| `09df8f63e4` | זֹאת הַפַּעַם הָרִאשׁוֹנָה שֶׁלִּי פֹּה, וְזֶה מְאוֹד יָפֶה. | zot hapáam harishoná shelí po, veze meód yafé. | A message from Eilat: This is my first time here, and it's very beautiful. |  |
+| `3eee3ab5fa` | אֶתְמוֹל הָלַכְתִּי לַמּוּזֵיאוֹן. | etmól haláchti lamuzeón. | A message from Eilat: Yesterday I went to the museum. |  |
+| `b85fb3de35` | הָאוֹכֶל טָעִים מְאוֹד, וְזֶה זוֹל. | haóchel taím meód, veze zol. | A message from Eilat: The food is very good, and it's cheap. |  |
+| `4fb0befe7d` | מָחָר יֵרֵד גֶּשֶׁם, אָז אֲנִי נִשְׁאֶרֶת בַּמָּלוֹן. | machár yeréd géshem, az aní nishéret bamalón. | A message from Eilat: Tomorrow it will rain, so I'm staying at the hotel. |  |
+| `ea348eb485` | אֲנִי מִתְגַּעְגַּעַת אֵלֶיךָ! | aní mitgaagáat eléicha! | A message from Eilat: I miss you! |  |
+| `e2acbc6ad9` | אֲנִי מִתְגַּעְגַּעַת אֵלַיִךְ! | aní mitgaagáat eláyich! | A message from Eilat: I miss you! |  |
+| `13d066e0db` | שָׁלוֹם, חָמוּד! מָה שְׁלוֹמְךָ הַיּוֹם? | shalóm, chamúd! ma shlomchá hayóm? | A message from Grandma: Hello, my dear! How are you today? |  |
+| `884e6a57b9` | שָׁלוֹם, חֲמוּדָה! מָה שְׁלוֹמֵךְ הַיּוֹם? | shalóm, chamudá! ma shloméch hayóm? | A message from Grandma: Hello, my dear! How are you today? |  |
+| `9756f752a4` | אִמָּא שֶׁלְּךָ אוֹמֶרֶת שֶׁיֵּשׁ לְךָ חוֹם. | íma shelchá oméret sheyésh lechá chom. | A message from Grandma: Your mum says you have a fever. |  |
+| `e96fea2aad` | אִמָּא שֶׁלָּךְ אוֹמֶרֶת שֶׁיֵּשׁ לָךְ חוֹם. | íma shelách oméret sheyésh lach chom. | A message from Grandma: Your mum says you have a fever. |  |
+| `6da9178768` | תִּשְׁתֶּה תֵּה וְתִישַׁן הַרְבֵּה. | tishté te vetishán harbé. | A message from Grandma: Drink tea and sleep a lot. |  |
+| `ea6a9a81c9` | תִּשְׁתִּי תֵּה וְתִישְׁנִי הַרְבֵּה. | tishtí te vetishní harbé. | A message from Grandma: Drink tea and sleep a lot. |  |
+| `fdde5149ea` | אַל תֵּלֵךְ לָעֲבוֹדָה מָחָר. | al teléch laavodá machár. | A message from Grandma: Don't go to work tomorrow. |  |
+| `1d021bf3ce` | אַל תֵּלְכִי לָעֲבוֹדָה מָחָר. | al telchí laavodá machár. | A message from Grandma: Don't go to work tomorrow. |  |
+| `beb096202e` | אֲנִי מִתְפַּלֶּלֶת עָלֶיךָ. | aní mitpalélet alécha. | A message from Grandma: I'm praying for you. |  |
+| `c2507f10c2` | אֲנִי מִתְפַּלֶּלֶת עָלַיִךְ. | aní mitpalélet aláyich. | A message from Grandma: I'm praying for you. |  |
+| `cbe73fb6ed` | רְפוּאָה שְׁלֵמָה! שֶׁאֱלֹהִים יְבָרֵךְ אוֹתְךָ! | refuá shlemá! sheelohím yevaréch otchá! | A message from Grandma: Get well soon. God bless you! |  |
+| `59d2462697` | רְפוּאָה שְׁלֵמָה! שֶׁאֱלֹהִים יְבָרֵךְ אוֹתָךְ! | refuá shlemá! sheelohím yevaréch otách! | A message from Grandma: Get well soon. God bless you! |  |
+| `7dd6e497c5` | יוֹם אֶחָד, שָׂרָה הָלְכָה לַשּׁוּק. | yom echád, sára halchá lashúk. | The lost wallet: One day Sara went to the market. |  |
+| `0be2d72597` | פִּתְאוֹם הִיא אָמְרָה: "אֵיפֹה הָאַרְנָק שֶׁלִּי?" | pitóm hi amrá: "éifo haarnák shelí?" | The lost wallet: Suddenly she said: “Where is my wallet?” |  |
+| `eb1c8113a0` | הִיא הָיְתָה מְאוֹד מוּדְאֶגֶת. | hi haytá meód mudéget. | The lost wallet: She was very worried. |  |
+| `a7a9ad7c61` | אִישׁ אֶחָד אָמַר: "זֶה הָאַרְנָק שֶׁלָּךְ?" | ish echád amár: "ze haarnák shelách?" | The lost wallet: A man said: “Is this your wallet?” |  |
+| `b75d054bb7` | "כֵּן! תּוֹדָה!" אָמְרָה שָׂרָה. | "ken! todá!" amrá sára. | The lost wallet: “Yes! Thank you!” said Sara. |  |
+| `5de434b001` | בַּסּוֹף הִיא הָיְתָה שְׂמֵחָה. "בָּרוּךְ הַשֵּׁם!" | basóf hi haytá smechá. "barúch hashém!" | The lost wallet: In the end she was happy. “Thank God!” |  |

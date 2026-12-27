@@ -7,6 +7,7 @@ require('../app/dialogues.js');
 require('../app/songs.js');
 require('../app/letters.js');
 require('../app/drills.js');
+require('../app/texts.js');
 require('../app/etymology.js'); // roots: each root's family of words
 const TONES = require('../app/tones.js'); // the sound pairs for Listen › Tricky sounds
 
@@ -34,6 +35,7 @@ for (const song of window.SONGS) {
 }
 for (const g of window.LETTERS.groups) for (const it of g.items) { texts.add(it.name); if (it.example) texts.add(it.example.th); }
 for (const set of window.SENTENCES) for (const [th] of set.items) for (const f of BOTH) for (const lf of BOTH) texts.add(LANG.fillForms(th, f, lf));
+for (const t of window.TEXTS || []) for (const [th] of t.lines) for (const f of BOTH) for (const lf of BOTH) texts.add(LANG.fillForms(th, f, lf));
 for (const r of window.ROOTS || []) for (const [th] of r.words) texts.add(th);
 for (const set of TONES.SOUNDS) for (const [th] of set.words) texts.add(th);
 texts.add(LANG.testPhrase);

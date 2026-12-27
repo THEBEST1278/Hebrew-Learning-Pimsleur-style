@@ -1,6 +1,6 @@
 # Phrases to record: male voice
 
-For a man: these are the forms a man says. 0 of 893 recorded so far.
+For a man: these are the forms a man says. 0 of 909 recorded so far.
 
 How to record: a quiet room, phone about a hand's width from your mouth, normal everyday speed. Say each phrase once, the way you would in real life. Leave about half a second of silence before and after.
 
@@ -1093,3 +1093,24 @@ Save each recording with the **file name** shown (for example `1a2b3c4d5e.m4a`; 
 | `c909bd874e` | חֲטַף סֶגּוֹל | chatáf segól | name of ◌ֱ (vowel) |  |
 | `fc8c366932` | חֲטַף קָמָץ | chatáf kamátz | name of ◌ֳ (vowel) |  |
 | `3607ebed62` | צָהֳרַיִם | tzohoráyim | example for ◌ֳ: noon |  |
+
+## Short texts
+
+| File name | Hebrew | Romanization | Meaning | Recorded |
+|---|---|---|---|---|
+| `82bc24b9ce` | פָּתוּחַ | patúach | Signs in town: Open |  |
+| `f9c826df42` | סָגוּר הַיּוֹם | sagúr hayóm | Signs in town: Closed today |  |
+| `e32c9642bf` | יְצִיאָה | yetziá | Signs in town: Exit |  |
+| `cd705c76d0` | שֵׁירוּתִים | sherutím | Signs in town: Toilet |  |
+| `570f35c84b` | בֵּית מִרְקַחַת | béit mirkáchat | Signs in town: Pharmacy |  |
+| `7a87ea4dc9` | שָׁלוֹם! סְלִיחָה, אֲנִי מְאַחֵר. | shalóm! slichá, aní meachér. | A friend who's late: Hi! Sorry, I'm late. |  |
+| `7c49041b7b` | יוֹרֵד הַרְבֵּה גֶּשֶׁם. | yoréd harbé géshem. | A friend who's late: It's raining a lot. |  |
+| `d6109693fb` | אֲנִי בָּאוֹטוֹבּוּס. | aní baótobus. | A friend who's late: I'm on the bus. |  |
+| `aa536a9e58` | עוֹד עֶשֶׂר דַּקּוֹת אֲנִי בְּבֵית הַקָּפֶה. | od éser dakót aní bevéit hakafé. | A friend who's late: I'll be at the café in ten minutes. |  |
+| `96dfa2d173` | אֲנִי מְאוֹד רָעֵב! לְהִתְרָאוֹת! | aní meód raév! lehitraót! | A friend who's late: I'm very hungry! See you soon! |  |
+| `7dd6e497c5` | יוֹם אֶחָד, שָׂרָה הָלְכָה לַשּׁוּק. | yom echád, sára halchá lashúk. | The lost wallet: One day Sara went to the market. |  |
+| `0be2d72597` | פִּתְאוֹם הִיא אָמְרָה: "אֵיפֹה הָאַרְנָק שֶׁלִּי?" | pitóm hi amrá: "éifo haarnák shelí?" | The lost wallet: Suddenly she said: “Where is my wallet?” |  |
+| `eb1c8113a0` | הִיא הָיְתָה מְאוֹד מוּדְאֶגֶת. | hi haytá meód mudéget. | The lost wallet: She was very worried. |  |
+| `a7a9ad7c61` | אִישׁ אֶחָד אָמַר: "זֶה הָאַרְנָק שֶׁלָּךְ?" | ish echád amár: "ze haarnák shelách?" | The lost wallet: A man said: “Is this your wallet?” |  |
+| `b75d054bb7` | "כֵּן! תּוֹדָה!" אָמְרָה שָׂרָה. | "ken! todá!" amrá sára. | The lost wallet: “Yes! Thank you!” said Sara. |  |
+| `5de434b001` | בַּסּוֹף הִיא הָיְתָה שְׂמֵחָה. "בָּרוּךְ הַשֵּׁם!" | basóf hi haytá smechá. "barúch hashém!" | The lost wallet: In the end she was happy. “Thank God!” |  |
