@@ -121,6 +121,8 @@ app/etymology.js        where words come from, and the roots with their families
 app/tones.js            the sound pairs for Listen › Tricky sounds (Hebrew has no tones)
 app/drills.js           sentences for Listen: New sentences, Build, Fill in the blank, Write what you hear
 app/texts.js            short texts to read, with questions (Letters › Read)
+app/write.js             the letters to write by hand (Letters › Write); licences in docs/licenses
+app/trace.js             the pad they are written on, and how it checks them (tools/check_write.js)
 app/native-audio.js     which phrases have native recordings (written by tools/add_native.py)
 app/app.js              player, scheduling, speech, sessions (from the Thai course)
 app/style.css

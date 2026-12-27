@@ -1669,6 +1669,9 @@
     panes[view] = pane;
     btns.forEach(b => { const on = b.dataset.pane === pane; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     sec.querySelectorAll(':scope > .pane').forEach(el => { el.hidden = el.dataset.pane !== pane; });
+    // On a narrow screen the row of tabs slides: bring the chosen one into view.
+    const nav = sec.querySelector(':scope > .seg'), at = btns.find(b => b.dataset.pane === pane);
+    requestAnimationFrame(() => { nav.scrollLeft = at.offsetLeft - nav.offsetLeft - (nav.clientWidth - at.offsetWidth) / 2; });
   }
   document.querySelectorAll('.seg').forEach(nav => {
     const view = nav.closest('section').id;
@@ -1842,6 +1845,7 @@
     if (openSentences().length >= 4) steps.push({ optional: true, what: 'Listen', why: 'Quick practice the app marks for you.', go: ['Go', () => show('ear')] });
     const toRead = nextText();
     if (toRead) steps.push({ optional: true, what: `Read: ${toRead.title}`, why: 'A short text with words you know.', go: ['Go', () => show('letters', 'read')] });
+    if (WRITE_CARDS.filter(c => !wrote(c) && (!c.it || store.items[c.it.id])).length >= 4) steps.push({ optional: true, what: 'Write: letters you can read', why: 'Trace a few, then write them from memory.', go: ['Go', () => show('letters', 'write')] });
     const first = steps.findIndex(x => !x.done && !x.later);
     steps.forEach((x, k) => {
       const li = h('li', x.done ? 'done' : k === first ? 'now' : '');
@@ -3543,6 +3547,177 @@
     }
   }
 
+  // Letters › Write (app/write.js, app/trace.js): each letter traced, then written from memory, and the app
+  // checks it. Letters with a taught stroke order are checked stroke by stroke, the others by their shape.
+  // Nothing is locked. Scores are items named "D:w:<letter>", like the other drills.
+  const WRITE = window.WRITE || { groups: [] };
+  const FORM_NAMES = { alone: 'on its own', start: 'at the start of a word', mid: 'in the middle', end: 'at the end', cap: 'capital', small: 'small letter', last: 'at the end of a word', sign: 'joined to a letter' };
+  const WRITE_CARDS = WRITE.groups.flatMap((g, group) => g.cards.map(c => {
+    const it = c.id ? BY_ID[c.id] : null;
+    const th = it ? it.th : c.th, lex = it ? null : window.LEXICON?.[c.th];
+    return { ...c, it, th, group, key: 'w:' + (c.id || c.th), said: it ? it.name : c.rom ? '' : c.th, rom: it ? it.rom : c.rom || LANG.romanize(c.th), hint: it ? it.sound : lex?.en || '' };
+  }).filter(c => c.it || c.hint || c.rom));
+  for (const c of WRITE_CARDS) if (!c.it) addRom(c.th, c.rom);
+  const WRITE_NEW = 4, WRITE_ROUND = 8;
+  const writeTitle = gi => { const g = WRITE.groups[gi]; return g.g != null ? LETTER_GROUPS[g.g].title : `Characters ${(g.n - 1) * 20 + 1}–${(g.n - 1) * 20 + g.cards.length}`; };
+  const wrote = c => tallyOf(c.key).ok > 0, writeTried = c => tallyOf(c.key).n > 0;
+  // A round: the next few new letters in the order they are taught, then the ones that need it most.
+  function writeDeck(group) {
+    if (group != null) return WRITE_CARDS.filter(c => c.group === group);
+    const deck = WRITE_CARDS.filter(c => !writeTried(c)).slice(0, WRITE_NEW), pool = WRITE_CARDS.filter(writeTried);
+    while (deck.length < WRITE_ROUND && pool.length) deck.push(pool.splice(pool.indexOf(weighted(pool, c => need(c.key))), 1)[0]);
+    return deck;
+  }
+  const HANZI_BOX = WRITE.box === 'hanzi';
+  const formName = f => FORM_NAMES[f.l] || '';
+  // One letter on the pad until it is written (or skipped). Resolves to { ok, skipped }.
+  async function writeOne(c, f, memory) {
+    $('replay').hidden = !currentText; // some letters have no recording of their own
+    ui.reveal.textContent = '';
+    const wrap = h('div', 'trace-pad'), row = h('div', 'row trace-row'), place = h('div');
+    wrap.append(place, row);
+    ui.reveal.append(wrap);
+    ui.reveal.hidden = false;
+    ui.feedback.textContent = '';
+    ui.feedback.classList.remove('ok', 'bad');
+    let done = null, pad = null;
+    const button = (text, fn, cls) => { const b = h('button', cls, text); b.onclick = fn; row.append(b); return b; };
+    const say = (ok, text) => verdict(ok, text);
+    if (f.m) { // stroke by stroke
+      pad = TRACE.mount(place, {
+        medians: f.m, strokes: f.s, ...(HANZI_BOX ? {} : { box: { w: 1000, h: 1000, top: 0, up: false }, width: 78 }), guide: memory ? 'none' : 'full',
+        onMiss: ({ misses }) => say(false, misses >= 2 ? 'Watch the stroke as it is shown, then trace it.' : 'Not that stroke. Check where it starts and which way it goes, then try again.'),
+        onStroke: () => { ui.feedback.textContent = ''; },
+        onDone: r => { done = { ok: !r.hints && r.misses <= 1 + Math.floor(r.strokes / 4) }; },
+      });
+      button(memory ? 'Show me the next stroke' : 'Watch again', () => (memory ? pad.hint() : pad.demo()));
+      if (!memory) pad.demo();
+    } else {
+      const others = memory ? WRITE_CARDS.filter(o => o !== c).flatMap(o => o.f).filter(x => x.k) : [];
+      pad = TRACE.shape(place, {
+        ...f, guide: memory ? 'none' : 'full', others, same: c.f.filter(x => x !== f && x.k && x.l === f.l).map(x => x.k), // two letters for one sound: either will do
+        onLift: r => {
+          if (memory) { check.disabled = false; return; }
+          if (r.ok) done = { ok: true };
+          else if (r.spill) say(false, 'Too much is outside the letter. Clear it and try again.');
+          else ui.feedback.textContent = '';
+        },
+      });
+      button('Clear', () => { pad.clear(); ui.feedback.textContent = ''; if (memory) check.disabled = true; });
+      const judge = r => {
+        row.textContent = '';
+        pad.compare();
+        if (r.ok) { done = { ok: true }; return; }
+        say(false, r.like && r.like.t !== f.t ? `That looks more like ${r.like.t}` : 'Not quite. Compare it with the letter in colour');
+        if (r.shown) { button('Next ▸', () => { done = { ok: false }; }, 'primary'); return; }
+        button('Mine was right', () => { done = { ok: true }; });
+        button('Next ▸', () => { done = { ok: false }; }, 'primary');
+      };
+      var check = memory ? button('Check', () => { if (!pad.empty()) judge(pad.check()); }, 'primary') : null;
+      if (memory) { check.disabled = true; button('Show me', () => { judge({ ok: false, shown: true }); ui.feedback.textContent = ''; }); }
+    }
+    button('Skip', () => { done = { ok: false, skipped: true }; });
+    try {
+      while (!done) { checkpoint(); await tick(50); }
+      if (done.ok) { row.textContent = ''; say(true, 'Well written'); await wait(memory ? 1100 : 600); }
+      return done;
+    } finally { pad.destroy(); }
+  }
+  function startWrite(group, only) {
+    const deck = (only ? [only] : writeDeck(group)).map(c => ({ c }));
+    if (!deck.length) return;
+    return runDrill(only ? 'Write' : group != null ? writeTitle(group) : 'Write', async () => {
+      const total = deck.length;
+      let right = 0, t0 = Date.now();
+      ui.stageBox.classList.add('writing');
+      try {
+        for (let k = 0; k < deck.length; k++) {
+          const { c, again } = deck[k], folder = voiceFolder();
+          const learn = again || !wrote(c) || only;
+          ui.bar.style.width = (Math.min(k, total) / total) * 100 + '%';
+          ui.count.textContent = k < total ? `${k + 1} of ${total}` : 'Once more';
+          const forms = learn ? c.f : [], from = c.f[rand(c.f.map((_, i) => i))];
+          let res = null, skip = false;
+          const head = (f, text) => {
+            stage('speak', 'Write', '');
+            ask(text);
+            const line = h('p', 'write-what');
+            line.append(h('b', null, c.rom), c.hint && c.hint !== c.rom ? ` · ${c.hint}` : '');
+            const how = [formName(f), WRITE.hand && !/◌/.test(f.t) ? 'by hand' : ''].filter(Boolean).join(' · ');
+            if (how) line.append(h('span', 'muted', ` · ${how}`));
+            return line;
+          };
+          // Trace every form of a new letter, hearing it once.
+          for (let i = 0; i < forms.length && !skip; i++) await step(async () => {
+            clearDrill();
+            const f = forms[i], line = head(f, i ? 'Now this form' : 'Trace it');
+            const show = h('span', 'write-print', f.t, 'th');
+            line.prepend(show, ' ');
+            ui.peek.replaceChildren(line);
+            currentText = null;
+            if (!i && c.said) sayHidden(c.said, folder).catch(() => {});
+            const r = await writeOne(c, f, false);
+            if (r.skipped) skip = true;
+          });
+          if (!skip) await step(async () => {
+            res = null;
+            clearDrill();
+            const f = learn ? c.f[0] : from, line = head(f, 'Now write it from memory');
+            if (WRITE.hand) line.prepend(h('span', 'write-print', f.t, 'th'), ' '); // the printed letter: the handwritten one is the question
+            ui.peek.replaceChildren(line);
+            currentText = null;
+            if (c.said) sayHidden(c.said, folder).catch(() => {});
+            res = await writeOne(c, f, true);
+          });
+          if (!skip && res && !res.skipped) {
+            const ok = res.ok;
+            if (!again) {
+              tally(c.key, ok);
+              if (ok) right++;
+              store.log[dayKey()] = (store.log[dayKey()] || 0) + 1;
+            }
+            if (!ok && !again) deck.push({ c, again: true }); // once more before the end
+          }
+          store.secs[dayKey()] = (store.secs[dayKey()] || 0) + Math.round(Math.min(Date.now() - t0, 90000) / 1000);
+          t0 = Date.now();
+          save();
+        }
+      } finally { ui.stageBox.classList.remove('writing'); ui.peek.textContent = ''; }
+      await drillEnd(right, total, right === total ? 'All of them. Well done.' : 'The ones you missed will come up more often.');
+    });
+  }
+  const writeOpen = new Map();
+  function renderWrite() {
+    const list = $('writeList');
+    if (!list || !WRITE_CARDS.length) return;
+    list.textContent = '';
+    const done = WRITE_CARDS.filter(wrote).length, n = writeDeck().length;
+    $('startWrite').textContent = `▶  Start · ${n} letters`;
+    $('writeStats').textContent = done ? `${done} of ${WRITE_CARDS.length} written from memory` : `${WRITE_CARDS.length} to write, a few new ones each round`;
+    const current = (WRITE_CARDS.find(c => !wrote(c)) || WRITE_CARDS[0]).group;
+    WRITE.groups.forEach((g, gi) => {
+      const cards = WRITE_CARDS.filter(c => c.group === gi);
+      if (!cards.length) return;
+      const got = cards.filter(wrote).length, det = h('details'), head = h('summary');
+      det.open = writeOpen.get(gi) ?? gi === current;
+      keepOpen(writeOpen, gi, det, head);
+      head.append(h('span', 'unit-name', `${writeTitle(gi)} (${got ? `${got} of ` : ''}${cards.length})`));
+      const b = h('button', 'study-next', 'Practise');
+      b.onclick = e => { e.preventDefault(); startWrite(gi); };
+      head.append(b);
+      const grid = h('div', 'write-grid');
+      for (const c of cards) {
+        const tile = h('button', 'write-tile' + (wrote(c) ? ' done' : ''), c.f[0].t, 'th');
+        tile.setAttribute('aria-label', `Write: ${c.rom}`);
+        tile.title = c.rom + (c.hint ? ` · ${c.hint}` : '');
+        tile.onclick = () => startWrite(null, c);
+        grid.append(tile);
+      }
+      det.append(head, grid);
+      list.append(det);
+    });
+  }
+
   // Letters › Read: a phrase already known by ear, in Thai script; read it, then pick its meaning.
   const readId = id => 'T:' + id;
   const canRead = it => !it.letter && /[\u05D0-\u05EA]/.test(thOf(it)) && thOf(it).replace(LANG.notLetters, '').length > 1;
@@ -3910,6 +4085,7 @@
   }
   function renderDrills() {
     renderTexts();
+    renderWrite();
     renderTones();
     renderSounds();
     renderRoots();
@@ -3957,6 +4133,7 @@
   $('startCloze').onclick = startCloze;
   $('startDictation').onclick = startDictation;
   $('startSounds').onclick = () => startSounds();
+  $('startWrite').onclick = () => startWrite();
   $('startReadTone').onclick = startReadTone;
   $('startRead').onclick = startRead;
   // In a drill the orb plays the question again; keys 1 to 9 answer.

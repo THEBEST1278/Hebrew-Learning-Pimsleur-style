@@ -700,3 +700,25 @@ p > span[lang="he"] { white-space: nowrap; }
 /* The row of pages scrolls on its own when it is wider than a small phone. */
 .seg { overflow-x: auto; scrollbar-width: none; }
 .seg::-webkit-scrollbar { display: none; }
+
+/* ---------- Letters › Write ---------- */
+.stage.writing .reveal { width: 100%; }
+.trace-pad { width: min(320px, 80vw, 46dvh); margin: 0 auto; }
+.trace { display: block; width: 100%; height: auto; box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; background: var(--surface); border: 3px solid var(--accent); border-radius: 24px; }
+.trace.done { border-color: var(--ok, #2e8b57); cursor: default; }
+.trace-grid { fill: none; stroke: var(--border); stroke-width: 4; stroke-dasharray: 18 18; }
+.trace-fill { fill: var(--c); }
+.trace-line, .trace-pen { fill: none; stroke: var(--c); stroke-linecap: round; stroke-linejoin: round; }
+.trace-pen { --c: var(--text); stroke-width: 40; opacity: .75; transition: opacity .3s; }
+.trace-pen.wrong { opacity: 0; }
+.trace .guide { --c: color-mix(in srgb, var(--muted) 42%, var(--surface)); }
+.trace .rest { --c: color-mix(in srgb, var(--muted) 12%, var(--surface)); }
+.trace .ink { --c: var(--text); }
+.trace .show { --c: color-mix(in srgb, var(--accent) 60%, var(--surface)); }
+.trace-row { justify-content: center; margin-top: 10px; flex-wrap: wrap; min-height: 44px; }
+.write-what { margin: 0; }
+.stage.writing #orb:not([data-stage="paused"]) { display: none; }
+.write-print { font-style: normal; font-size: 1.7em; vertical-align: -0.1em; }
+.write-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; padding: 6px 0 14px; }
+.write-tile { min-height: 58px; padding: 4px; font-size: 1.5rem; line-height: 1.5; font-family: var(--hebrew-font); }
+.write-tile.done { border-color: var(--ok, #2e8b57); background: color-mix(in srgb, var(--ok, #2e8b57) 12%, var(--surface)); }
